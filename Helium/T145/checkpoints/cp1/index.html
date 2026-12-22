@@ -1,0 +1,3527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expedition Survival — Leg 1: Forest Passage</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #142018;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #f4f1e6;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #game-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    outline: none;
+  }
+
+  /* Subtle vignette for atmospheric depth and legibility */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(16, 28, 20, 0) 56%, rgba(10, 19, 13, 0.36) 100%);
+    z-index: 2;
+  }
+
+  /* Live Gameplay HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #hud.visible {
+    opacity: 1;
+  }
+
+  .hud-panel {
+    position: absolute;
+    top: 18px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hud-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(14, 24, 18, 0.78);
+    border: 1px solid rgba(226, 214, 178, 0.32);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #f8f5ea;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-pill .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-food { background: #f2b441; box-shadow: 0 0 6px rgba(242, 180, 65, 0.7); }
+  .dot-time { background: #8ed1f5; box-shadow: 0 0 6px rgba(142, 209, 245, 0.7); }
+  .dot-time.urgent { background: #ff6b57; box-shadow: 0 0 8px rgba(255, 107, 87, 0.9); }
+  .dot-berry { background: #e85d68; box-shadow: 0 0 6px rgba(232, 93, 104, 0.7); }
+  .dot-camp { background: #7fd486; box-shadow: 0 0 6px rgba(127, 212, 134, 0.7); }
+
+  .hud-leg-tag {
+    position: absolute;
+    top: 18px;
+    right: 20px;
+    padding: 7px 14px;
+    background: rgba(14, 24, 18, 0.76);
+    border: 1px solid rgba(226, 214, 178, 0.30);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #e6d7a8;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+
+  .hud-controls {
+    position: absolute;
+    bottom: 18px;
+    left: 20px;
+    padding: 7px 13px;
+    background: rgba(14, 24, 18, 0.68);
+    border: 1px solid rgba(226, 214, 178, 0.22);
+    border-radius: 9px;
+    font-size: 12px;
+    color: rgba(242, 237, 220, 0.9);
+    letter-spacing: 0.03em;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .key-cap {
+    display: inline-block;
+    padding: 1px 6px;
+    margin: 0 2px;
+    border-radius: 4px;
+    background: rgba(244, 236, 210, 0.18);
+    border: 1px solid rgba(244, 236, 210, 0.42);
+    font-weight: 700;
+    font-size: 11px;
+    color: #fff8e2;
+  }
+
+  /* Compact Scout Minimap */
+  #minimap-wrap {
+    position: absolute;
+    right: 20px;
+    bottom: 18px;
+    padding: 8px;
+    background: rgba(14, 24, 18, 0.78);
+    border: 1px solid rgba(226, 214, 178, 0.32);
+    border-radius: 12px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  #minimap-label {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(232, 220, 184, 0.85);
+    padding: 0 2px;
+  }
+
+  #minimap {
+    width: 176px;
+    height: 88px;
+    border-radius: 6px;
+    border: 1px solid rgba(226, 214, 178, 0.25);
+    display: block;
+  }
+
+  /* Forage contextual prompt */
+  #forage-prompt {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(8px);
+    padding: 9px 18px;
+    background: rgba(18, 30, 22, 0.86);
+    border: 1px solid rgba(247, 206, 108, 0.65);
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #ffe9aa;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  #forage-prompt.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Floating toast messages (+1 FOOD, Expedition reset.) */
+  #toast-container {
+    position: fixed;
+    top: 108px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 25;
+  }
+
+  .toast {
+    padding: 9px 22px;
+    border-radius: 999px;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    animation: toastPop 0.22s ease-out;
+    border: 1px solid rgba(255, 240, 195, 0.55);
+  }
+  .toast.food {
+    background: rgba(28, 52, 26, 0.90);
+    color: #ffd966;
+  }
+  .toast.reset {
+    background: rgba(22, 34, 42, 0.90);
+    color: #c8e8ff;
+    border-color: rgba(154, 212, 248, 0.55);
+  }
+
+  @keyframes toastPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Overlays (Title & End Screen) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    background: linear-gradient(180deg, rgba(10, 20, 14, 0.24) 0%, rgba(10, 20, 14, 0.44) 100%);
+  }
+  #title-overlay {
+    align-items: flex-start;
+    padding-top: 26px;
+    background: linear-gradient(180deg, rgba(8, 18, 12, 0.40) 0%, rgba(8, 18, 12, 0.08) 54%, rgba(8, 18, 12, 0.0) 100%);
+  }
+  .overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .card {
+    max-width: 520px;
+    width: calc(100vw - 40px);
+    padding: 34px 38px 30px;
+    border-radius: 18px;
+    background: rgba(14, 24, 18, 0.80);
+    border: 1px solid rgba(232, 212, 160, 0.40);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 245, 215, 0.14);
+    text-align: center;
+    color: #f6f2e4;
+  }
+  #title-overlay .card {
+    max-width: 560px;
+    padding: 20px 28px 18px;
+    background: rgba(13, 24, 17, 0.78);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #e6c677;
+    margin-bottom: 10px;
+  }
+  #title-overlay .eyebrow {
+    margin-bottom: 6px;
+  }
+
+  h1.title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 38px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: #fcf7e8;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    margin-bottom: 14px;
+    letter-spacing: 0.01em;
+  }
+  #title-overlay h1.title {
+    font-size: 34px;
+    margin-bottom: 8px;
+  }
+
+  .objective {
+    font-size: 16px;
+    line-height: 1.5;
+    color: #e8e4d3;
+    margin-bottom: 22px;
+  }
+  #title-overlay .objective {
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  #title-overlay .controls-grid {
+    margin-bottom: 14px;
+  }
+
+  .ctrl-box {
+    padding: 10px 8px;
+    border-radius: 10px;
+    background: rgba(255, 248, 224, 0.07);
+    border: 1px solid rgba(232, 212, 160, 0.20);
+    font-size: 12px;
+    color: #dfd8c0;
+  }
+  .ctrl-box strong {
+    display: block;
+    font-size: 14px;
+    color: #ffe9a8;
+    margin-bottom: 3px;
+    letter-spacing: 0.05em;
+  }
+
+  .btn-start {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 34px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 232, 165, 0.65);
+    background: linear-gradient(180deg, #d89639 0%, #b56f20 100%);
+    color: #fffaf0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-start:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .btn-start:active {
+    transform: translateY(1px);
+  }
+
+  .sub-hint {
+    margin-top: 14px;
+    font-size: 12px;
+    color: rgba(224, 216, 192, 0.72);
+    letter-spacing: 0.03em;
+  }
+
+  /* End Screen specific */
+  .end-header {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 18px;
+    color: #fff6de;
+  }
+  .end-header.failed {
+    color: #ff9c8a;
+  }
+
+  .grade-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+
+  .grade-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 40px;
+    font-weight: 800;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    border: 2px solid rgba(255, 240, 190, 0.7);
+  }
+  .grade-S { background: linear-gradient(145deg, #f4c64d, #bf7d16); color: #1f1402; }
+  .grade-A { background: linear-gradient(145deg, #74d68c, #2f824a); color: #0b2413; }
+  .grade-B { background: linear-gradient(145deg, #6dbef2, #2b6ca0); color: #081e30; }
+  .grade-C { background: linear-gradient(145deg, #c2b296, #7a6a50); color: #1e180f; }
+
+  .score-total-box {
+    text-align: left;
+  }
+  .score-total-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #d9cca4;
+  }
+  .score-total-val {
+    font-size: 34px;
+    font-weight: 800;
+    color: #ffe8a3;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+
+  .stats-list {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .stats-list td {
+    padding: 7px 6px;
+    border-bottom: 1px solid rgba(232, 212, 160, 0.16);
+    font-variant-numeric: tabular-nums;
+  }
+  .stats-list td:first-child {
+    text-align: left;
+    color: #dcd4bc;
+  }
+  .stats-list td:last-child {
+    text-align: right;
+    font-weight: 700;
+    color: #fff8e4;
+  }
+  .stats-list tr.breakdown-head td {
+    padding-top: 12px;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #e6c677;
+    border-bottom: 1px solid rgba(232, 212, 160, 0.28);
+  }
+  .stats-list tr.last-row td {
+    border-bottom: none;
+  }
+
+  .end-msg {
+    margin-top: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #f3e4b5;
+  }
+
+  #error-fallback {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #142018;
+    color: #f8f2df;
+    padding: 32px;
+    text-align: center;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas" tabindex="0"></canvas>
+<div id="vignette"></div>
+
+<!-- Live Gameplay HUD -->
+<div id="hud">
+  <div class="hud-panel">
+    <div class="hud-row">
+      <div class="hud-pill"><span class="dot dot-food"></span><span id="hud-food">Food: 20</span></div>
+      <div class="hud-pill"><span class="dot dot-time" id="hud-time-dot"></span><span id="hud-time">Time: 120 s</span></div>
+    </div>
+    <div class="hud-row">
+      <div class="hud-pill"><span class="dot dot-berry"></span><span id="hud-berries">Berries: 0 / 2</span></div>
+      <div class="hud-pill"><span class="dot dot-camp"></span><span id="hud-distance">Distance to Camp: 70.0 u</span></div>
+    </div>
+  </div>
+  <div class="hud-leg-tag">Leg 1 &middot; Forest Passage</div>
+  <div class="hud-controls">
+    <span class="key-cap">W</span><span class="key-cap">A</span><span class="key-cap">S</span><span class="key-cap">D</span> Move
+    &nbsp;&middot;&nbsp;<span class="key-cap">E</span> Forage
+    &nbsp;&middot;&nbsp;<span class="key-cap">R</span> Restart Leg
+    &nbsp;&middot;&nbsp;<span class="key-cap">C</span> Reset Expedition
+  </div>
+  <div id="minimap-wrap">
+    <div id="minimap-label"><span>Forest Map</span><span>E &rarr;</span></div>
+    <canvas id="minimap" width="352" height="176"></canvas>
+  </div>
+</div>
+
+<div id="forage-prompt">Press <span class="key-cap">E</span> to forage (+1 Food)</div>
+<div id="toast-container"></div>
+
+<!-- Title Card Overlay -->
+<div id="title-overlay" class="overlay visible">
+  <div class="card">
+    <div class="eyebrow">Ancient Temple Journey &middot; Stage 1</div>
+    <h1 class="title">Expedition Survival</h1>
+    <p class="objective" id="title-objective">Leg 1: Reach the forest camp. Starting food: 20.</p>
+    <div class="controls-grid">
+      <div class="ctrl-box"><strong>WASD</strong>Move explorer</div>
+      <div class="ctrl-box"><strong>E</strong>Forage berries</div>
+      <div class="ctrl-box"><strong>Enter</strong>Start journey</div>
+    </div>
+    <button type="button" class="btn-start" id="btn-start">Start Expedition</button>
+    <div class="sub-hint">Press Enter to begin &middot; R to restart leg &middot; C to reset expedition</div>
+  </div>
+</div>
+
+<!-- End Screen Overlay -->
+<div id="end-overlay" class="overlay">
+  <div class="card">
+    <div class="eyebrow" id="end-eyebrow">Expedition Log</div>
+    <div class="end-header" id="end-header">LEG 1: FOREST COMPLETE</div>
+    <div class="grade-row">
+      <div class="grade-badge grade-A" id="end-grade">A</div>
+      <div class="score-total-box">
+        <div class="score-total-label">Final Score</div>
+        <div class="score-total-val" id="end-score">0</div>
+      </div>
+    </div>
+    <table class="stats-list">
+      <tbody>
+        <tr><td>Food consumed</td><td id="end-consumed">3</td></tr>
+        <tr><td>Berries foraged</td><td id="end-berries">0 / 2</td></tr>
+        <tr><td>Remaining food</td><td id="end-remaining">17</td></tr>
+        <tr class="breakdown-head"><td colspan="2">Score Breakdown</td></tr>
+        <tr><td>Food bonus (&times;50)</td><td id="end-score-food">0</td></tr>
+        <tr><td>Berry bonus (&times;30)</td><td id="end-score-berries">0</td></tr>
+        <tr class="last-row"><td>Time bonus (&times;2)</td><td id="end-score-time">0</td></tr>
+      </tbody>
+    </table>
+    <button type="button" class="btn-start" id="btn-restart">Restart Leg</button>
+    <div class="end-msg">Press R to restart this leg.</div>
+  </div>
+</div>
+
+<div id="error-fallback">
+  <div>
+    <h2 style="margin-bottom: 12px;">Unable to initialize 3D renderer</h2>
+    <p>Make sure Three.js is present at <code>./assets/_shared/three/build/three.min.js</code> and WebGL is enabled.</p>
+  </div>
+</div>
+
+<script src="./assets/_shared/three/build/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  if (typeof THREE === 'undefined') {
+    document.getElementById('error-fallback').style.display = 'flex';
+    return;
+  }
+
+  // =========================================================================
+  // 1. DETERMINISTIC PRNG & MATH HELPERS (Zero non-deterministic randomness)
+  // =========================================================================
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function next() {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hash2D(ix, iy, seed) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function valueNoise2D(x, y, seed) {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = hash2D(ix, iy, seed);
+    const b = hash2D(ix + 1, iy, seed);
+    const c = hash2D(ix, iy + 1, seed);
+    const d = hash2D(ix + 1, iy + 1, seed);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+
+  function fbm2D(x, y, seed, octaves) {
+    let val = 0;
+    let amp = 0.5;
+    let freq = 1;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      val += valueNoise2D(x * freq, y * freq, seed + i * 101) * amp;
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.02;
+    }
+    return val / norm;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function lerpAngle(a, b, t) {
+    let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+
+  function distPointToSegmentXZ(px, pz, x1, z1, x2, z2) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const lenSq = dx * dx + dz * dz;
+    let t = 0;
+    if (lenSq > 1e-8) {
+      t = clamp(((px - x1) * dx + (pz - z1) * dz) / lenSq, 0, 1);
+    }
+    const cx = x1 + t * dx;
+    const cz = z1 + t * dz;
+    return { dist: Math.hypot(px - cx, pz - cz), cx, cz, t };
+  }
+
+  // =========================================================================
+  // 2. CONFIGURATION & HARD-CODED WORLD LAYOUT
+  // =========================================================================
+  const CONFIG = {
+    STORAGE_KEY: 'expedition_food',
+    DEFAULT_FOOD: 20,
+    WORLD_W: 80,
+    WORLD_D: 40,
+    PLAYER_MARGIN: 0.65,
+    PLAYER_RADIUS: 0.42,
+    MOVE_SPEED: 4.0,
+    TIME_LIMIT: 120.0,
+    START_POS: { x: 5, y: 0, z: 20 },
+    CAMP_POS: { x: 75, y: 0, z: 20 },
+    CAMP_RADIUS: 4.0,
+    BASE_FOOD_COST: Math.round(70 / 25.0), // 3 food
+    FORAGE_RADIUS: 3.0,
+    BUSHES: [
+      { id: 'A', x: 30, z: 10, yield: 1, color: 0xd92b40, berryHighlight: 0xff7080, name: 'red' },
+      { id: 'B', x: 50, z: 30, yield: 1, color: 0x2c60d8, berryHighlight: 0x73a4ff, name: 'blue' }
+    ],
+    CAM_OFFSET: { x: -10, y: 6, z: 0 },
+    CAM_LOOK_AHEAD: { x: 2.6, y: 1.35, z: 0 },
+    CAM_TITLE_POS: { x: -4.8, y: 4.9, z: 22.4 },
+    CAM_TITLE_TARGET: { x: 10.5, y: 2.35, z: 18.8 }
+  };
+
+  // =========================================================================
+  // 3. LOCAL STORAGE PERSISTENCE
+  // =========================================================================
+  function saveFoodToStorage(val) {
+    try {
+      localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(val));
+    } catch (e) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function loadFoodFromStorage() {
+    try {
+      const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      // Fall through to default initialization
+    }
+    saveFoodToStorage(CONFIG.DEFAULT_FOOD);
+    return CONFIG.DEFAULT_FOOD;
+  }
+
+  function clearExpeditionStorage() {
+    try {
+      localStorage.removeItem(CONFIG.STORAGE_KEY);
+    } catch (e) {
+      // Ignore
+    }
+    saveFoodToStorage(CONFIG.DEFAULT_FOOD);
+  }
+
+  // =========================================================================
+  // 4. PROCEDURAL AUDIO (Optional, zero external files, safely guarded)
+  // =========================================================================
+  const AudioFX = (function () {
+    let ctx = null;
+    function ensure() {
+      if (ctx) {
+        if (ctx.state === 'suspended') {
+          try { ctx.resume(); } catch (e) {}
+        }
+        return ctx;
+      }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      } catch (e) {
+        ctx = null;
+      }
+      return ctx;
+    }
+
+    function playFootstep(stepIndex) {
+      const ac = ensure();
+      if (!ac) return;
+      try {
+        const now = ac.currentTime;
+        const bufferSize = Math.floor(ac.sampleRate * 0.065);
+        const buf = ac.createBuffer(1, bufferSize, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        const r = createRng(500 + stepIndex * 37);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.pow(1 - i / bufferSize, 2.2);
+          data[i] = (r() * 2 - 1) * env * 0.35;
+        }
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const filt = ac.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 340 + (stepIndex % 2) * 70;
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        src.connect(filt).connect(gain).connect(ac.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function playForage() {
+      const ac = ensure();
+      if (!ac) return;
+      try {
+        const now = ac.currentTime;
+        const notes = [523.25, 659.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.055);
+          gain.gain.linearRampToValueAtTime(0.11, now + idx * 0.055 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.24);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    function playComplete() {
+      const ac = ensure();
+      if (!ac) return;
+      try {
+        const now = ac.currentTime;
+        const chord = [392.0, 493.88, 587.33, 783.99];
+        chord.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+          gain.gain.linearRampToValueAtTime(0.09, now + idx * 0.08 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.9);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.95);
+        });
+      } catch (e) {}
+    }
+
+    function playTimeout() {
+      const ac = ensure();
+      if (!ac) return;
+      try {
+        const now = ac.currentTime;
+        const notes = [311.13, 277.18, 220.0];
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+          gain.gain.linearRampToValueAtTime(0.08, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.45);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.48);
+        });
+      } catch (e) {}
+    }
+
+    return { unlock: ensure, playFootstep, playForage, playComplete, playTimeout };
+  })();
+
+  // =========================================================================
+  // 5. PROCEDURAL CANVAS TEXTURES (100% deterministic)
+  // =========================================================================
+  function trailCenterZ(x) {
+    return 20 + Math.sin((x - 5) * 0.09) * 1.15 * smoothstep(5, 18, x) * (1 - smoothstep(62, 75, x));
+  }
+
+  function distanceToFootpaths(wx, wz) {
+    // Main winding trail from (5,20) to (75,20)
+    const mainZ = trailCenterZ(clamp(wx, 5, 75));
+    const dxMain = wx < 5 ? 5 - wx : (wx > 75 ? wx - 75 : 0);
+    let dMain = Math.hypot(dxMain, wz - mainZ);
+
+    // Side spur loops to Bush A (30, 10) and Bush B (50, 30)
+    const dA1 = distPointToSegmentXZ(wx, wz, 20, trailCenterZ(20), 30, 10).dist;
+    const dA2 = distPointToSegmentXZ(wx, wz, 30, 10, 41, trailCenterZ(41)).dist;
+    const dB1 = distPointToSegmentXZ(wx, wz, 40, trailCenterZ(40), 50, 30).dist;
+    const dB2 = distPointToSegmentXZ(wx, wz, 50, 30, 61, trailCenterZ(61)).dist;
+    const dSide = Math.min(dA1, dA2, dB1, dB2);
+
+    return { dMain, dSide };
+  }
+
+  function createForestFloorTextures() {
+    const W = 1024;
+    const H = 512;
+    const colorCanvas = document.createElement('canvas');
+    colorCanvas.width = W;
+    colorCanvas.height = H;
+    const ctx = colorCanvas.getContext('2d');
+    const img = ctx.createImageData(W, H);
+    const data = img.data;
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = W;
+    bumpCanvas.height = H;
+    const bctx = bumpCanvas.getContext('2d');
+    const bimg = bctx.createImageData(W, H);
+    const bdata = bimg.data;
+
+    for (let py = 0; py < H; py++) {
+      const wz = (py / (H - 1)) * CONFIG.WORLD_D;
+      for (let px = 0; px < W; px++) {
+        const wx = (px / (W - 1)) * CONFIG.WORLD_W;
+
+        const nCoarse = fbm2D(wx * 0.12, wz * 0.12, 11, 3);
+        const nMed = fbm2D(wx * 0.45, wz * 0.45, 29, 3);
+        const nFine = valueNoise2D(wx * 2.2, wz * 2.2, 53);
+
+        // Rich forest floor base (mossy greens + earthy pine humus)
+        let r = lerp(52, 78, nCoarse) + (nMed - 0.5) * 26 + (nFine - 0.5) * 14;
+        let g = lerp(84, 118, nCoarse) + (nMed - 0.5) * 30 + (nFine - 0.5) * 14;
+        let b = lerp(38, 56, nCoarse) + (nMed - 0.5) * 14 + (nFine - 0.5) * 8;
+
+        // Darker forest needle beds near north/south edges
+        const edgeFactor = Math.max(smoothstep(7, 0, wz), smoothstep(33, 40, wz));
+        r = lerp(r, 56, edgeFactor * 0.45);
+        g = lerp(g, 70, edgeFactor * 0.45);
+        b = lerp(b, 34, edgeFactor * 0.45);
+
+        // Subtle dirt path noise edge wobble
+        const edgeNoise = (fbm2D(wx * 0.55, wz * 0.55, 77, 2) - 0.5) * 1.1;
+        const paths = distanceToFootpaths(wx, wz);
+
+        const mainMask = 1 - smoothstep(1.35, 3.35, paths.dMain + edgeNoise);
+        const sideMask = 1 - smoothstep(0.65, 1.95, paths.dSide + edgeNoise * 0.75);
+        const dStart = Math.hypot(wx - CONFIG.START_POS.x, wz - CONFIG.START_POS.z);
+        const startMask = 1 - smoothstep(2.0, 4.1, dStart + edgeNoise * 0.6);
+        const dCamp = Math.hypot(wx - CONFIG.CAMP_POS.x, wz - CONFIG.CAMP_POS.z);
+        const campMask = 1 - smoothstep(3.3, 4.9, dCamp + edgeNoise * 0.5);
+
+        // Small mossy clearings under Berry Bushes
+        const dBushA = Math.hypot(wx - CONFIG.BUSHES[0].x, wz - CONFIG.BUSHES[0].z);
+        const dBushB = Math.hypot(wx - CONFIG.BUSHES[1].x, wz - CONFIG.BUSHES[1].z);
+        const bushMeadow = Math.max(1 - smoothstep(1.5, 4.0, dBushA), 1 - smoothstep(1.5, 4.0, dBushB));
+        r = lerp(r, 82 + (nFine - 0.5) * 10, bushMeadow * 0.4);
+        g = lerp(g, 130 + (nFine - 0.5) * 14, bushMeadow * 0.45);
+        b = lerp(b, 50 + (nFine - 0.5) * 8, bushMeadow * 0.35);
+
+        const dirtMask = Math.max(mainMask, sideMask * 0.72, startMask * 0.9, campMask);
+        if (dirtMask > 0.001) {
+          // Warm compacted trail ochre-brown with pebbles
+          let dr = lerp(136, 166, nMed) + (nFine - 0.5) * 26;
+          let dg = lerp(108, 132, nMed) + (nFine - 0.5) * 20;
+          let db = lerp(70, 90, nMed) + (nFine - 0.5) * 16;
+
+          // Slightly worn lighter center rut
+          const centerWorn = 1 - smoothstep(0.0, 1.35, paths.dMain);
+          dr += centerWorn * 14;
+          dg += centerWorn * 12;
+          db += centerWorn * 8;
+
+          // Slightly cooler darker earth near camp campfire
+          const ashMask = 1 - smoothstep(0.5, 2.2, Math.hypot(wx - 76.1, wz - 22.9));
+          dr = lerp(dr, 78, ashMask * 0.55);
+          dg = lerp(dg, 68, ashMask * 0.55);
+          db = lerp(db, 58, ashMask * 0.55);
+
+          r = lerp(r, dr, dirtMask);
+          g = lerp(g, dg, dirtMask);
+          b = lerp(b, db, dirtMask);
+        }
+
+        // Subtle dappled warm sunlit pools along the trail
+        const dapple = fbm2D(wx * 0.22 + 3.1, wz * 0.22 - 1.7, 91, 2);
+        const sunLift = smoothstep(0.48, 0.76, dapple) * (1 - edgeFactor * 0.5);
+        r *= (0.9 + sunLift * 0.22);
+        g *= (0.92 + sunLift * 0.20);
+        b *= (0.88 + sunLift * 0.14);
+
+        const idx = (py * W + px) * 4;
+        data[idx] = clamp(Math.round(r), 0, 255);
+        data[idx + 1] = clamp(Math.round(g), 0, 255);
+        data[idx + 2] = clamp(Math.round(b), 0, 255);
+        data[idx + 3] = 255;
+
+        const bumpVal = clamp(Math.round((nFine * 0.55 + nMed * 0.45) * 255 * (1 - dirtMask * 0.35)), 0, 255);
+        bdata[idx] = bumpVal;
+        bdata[idx + 1] = bumpVal;
+        bdata[idx + 2] = bumpVal;
+        bdata[idx + 3] = 255;
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    bctx.putImageData(bimg, 0, 0);
+
+    // Paint subtle fallen leaves and tiny pebbles deterministically onto floor canvas
+    const rng = createRng(4049);
+    for (let i = 0; i < 900; i++) {
+      const px = rng() * W;
+      const py = rng() * H;
+      const wx = (px / W) * CONFIG.WORLD_W;
+      const wz = (py / H) * CONFIG.WORLD_D;
+      const paths = distanceToFootpaths(wx, wz);
+      if (paths.dMain < 1.9 && rng() < 0.7) {
+        // Small trail pebble
+        ctx.fillStyle = rng() < 0.5 ? 'rgba(122,110,92,0.55)' : 'rgba(182,164,132,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 1.5 + rng() * 2.2, 1 + rng() * 1.6, rng() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Fallen autumn needle / leaf fleck
+        ctx.fillStyle = rng() < 0.55 ? 'rgba(106,82,42,0.42)' : 'rgba(138,108,48,0.36)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 2 + rng() * 2.4, 1 + rng() * 0.9, rng() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const map = new THREE.CanvasTexture(colorCanvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+
+    const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+    bumpMap.anisotropy = 4;
+
+    return { map, bumpMap };
+  }
+
+  function createOuterFloorTexture() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const n = fbm2D(x * 0.08, y * 0.08, 333, 3);
+        const f = valueNoise2D(x * 0.4, y * 0.4, 444);
+        const idx = (y * S + x) * 4;
+        img.data[idx] = clamp(Math.round(lerp(42, 68, n) + (f - 0.5) * 14), 0, 255);
+        img.data[idx + 1] = clamp(Math.round(lerp(68, 102, n) + (f - 0.5) * 16), 0, 255);
+        img.data[idx + 2] = clamp(Math.round(lerp(34, 50, n) + (f - 0.5) * 10), 0, 255);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 16);
+    return tex;
+  }
+
+  function createBarkTexture() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const n1 = fbm2D(x * 0.14, y * 0.032, 611, 3);
+        const n2 = valueNoise2D(x * 0.35, y * 0.06, 617);
+        const groove = smoothstep(0.28, 0.72, n1);
+        let r = lerp(74, 134, groove) + (n2 - 0.5) * 18;
+        let g = lerp(54, 100, groove) + (n2 - 0.5) * 14;
+        let b = lerp(38, 68, groove) + (n2 - 0.5) * 10;
+        // Moss creeping up near bottom of trunk
+        const moss = smoothstep(S * 0.58, S, y) * smoothstep(0.45, 0.72, n1);
+        r = lerp(r, 64, moss * 0.65);
+        g = lerp(g, 96, moss * 0.65);
+        b = lerp(b, 44, moss * 0.65);
+        const idx = (y * S + x) * 4;
+        img.data[idx] = clamp(Math.round(r), 0, 255);
+        img.data[idx + 1] = clamp(Math.round(g), 0, 255);
+        img.data[idx + 2] = clamp(Math.round(b), 0, 255);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createFoliageTexture() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#4f853c';
+    ctx.fillRect(0, 0, S, S);
+    const rng = createRng(881);
+    for (let i = 0; i < 650; i++) {
+      const x = rng() * S;
+      const y = rng() * S;
+      const rad = 6 + rng() * 14;
+      const tone = rng();
+      if (tone < 0.33) ctx.fillStyle = 'rgba(58, 108, 44, 0.72)';
+      else if (tone < 0.66) ctx.fillStyle = 'rgba(84, 146, 56, 0.72)';
+      else ctx.fillStyle = 'rgba(118, 174, 68, 0.62)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rad, rad * 0.68, rng() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createRockTexture() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const n = fbm2D(x * 0.08, y * 0.08, 733, 3);
+        const f = valueNoise2D(x * 0.32, y * 0.32, 739);
+        const idx = (y * S + x) * 4;
+        const base = lerp(84, 152, n) + (f - 0.5) * 24;
+        img.data[idx] = clamp(Math.round(base * 0.96), 0, 255);
+        img.data[idx + 1] = clamp(Math.round(base * 1.0), 0, 255);
+        img.data[idx + 2] = clamp(Math.round(base * 0.92), 0, 255);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createTentTexture() {
+    const S = 256;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#e5d5b0';
+    ctx.fillRect(0, 0, S, S);
+    // Subtle woven texture lines
+    ctx.strokeStyle = 'rgba(130, 108, 76, 0.14)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < S; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(S, i);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, S);
+      ctx.stroke();
+    }
+    // Warm expedition terracotta trim band
+    ctx.fillStyle = '#c45632';
+    ctx.fillRect(0, S * 0.72, S, S * 0.10);
+    ctx.fillStyle = '#8b371c';
+    ctx.fillRect(0, S * 0.82, S, S * 0.03);
+    // Ridge seam stripe
+    ctx.fillStyle = '#d4c196';
+    ctx.fillRect(0, 0, S, 14);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createSignTexture(mainText, subText, showArrowRight) {
+    const W = 512;
+    const H = 220;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+
+    // Warm weathered cedar wood base
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#7a5230');
+    grad.addColorStop(0.5, '#684224');
+    grad.addColorStop(1, '#54341b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Horizontal wood grain planks
+    const rng = createRng(991);
+    for (let y = 0; y < H; y += 3) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(38,20,8,0.16)' : 'rgba(155,108,64,0.12)';
+      ctx.fillRect(0, y, W, 1 + rng() * 2);
+    }
+    // Plank divider seam
+    ctx.fillStyle = 'rgba(28, 15, 6, 0.55)';
+    ctx.fillRect(0, H * 0.5 - 2, W, 3);
+
+    // Subtle carved border frame
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, W - 20, H - 20);
+    ctx.strokeStyle = 'rgba(220, 186, 130, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+
+    // Iron rivets in corners
+    const nails = [[28, 28], [W - 28, 28], [28, H - 28], [W - 28, H - 28]];
+    nails.forEach(([nx, ny]) => {
+      ctx.fillStyle = '#2d2c2a';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#686662';
+      ctx.beginPath();
+      ctx.arc(nx - 2, ny - 2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // High-contrast carved lettering
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 40px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = '#2a1608';
+    ctx.fillText(mainText, W / 2 + 2, H * 0.38 + 3);
+    ctx.fillStyle = '#fcf2d4';
+    ctx.fillText(mainText, W / 2, H * 0.38);
+
+    if (subText) {
+      ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+      ctx.fillStyle = '#2a1608';
+      ctx.fillText(subText, W / 2 + 1, H * 0.72 + 2);
+      ctx.fillStyle = '#efd290';
+      ctx.fillText(subText, W / 2, H * 0.72);
+    }
+
+    if (showArrowRight) {
+      ctx.fillStyle = '#efd290';
+      ctx.beginPath();
+      ctx.moveTo(W - 88, H * 0.65);
+      ctx.lineTo(W - 58, H * 0.72);
+      ctx.lineTo(W - 88, H * 0.79);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  function createSoftCircleTexture(innerColor, midColor, outerColor) {
+    const S = 128;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(S / 2, S / 2, 2, S / 2, S / 2, S / 2);
+    g.addColorStop(0, innerColor);
+    g.addColorStop(0.55, midColor);
+    g.addColorStop(1, outerColor);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, S, S);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createGodRayTexture() {
+    const W = 128;
+    const H = 256;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(255, 242, 195, 0.0)');
+    g.addColorStop(0.22, 'rgba(255, 242, 195, 0.16)');
+    g.addColorStop(0.75, 'rgba(255, 236, 175, 0.08)');
+    g.addColorStop(1, 'rgba(255, 236, 175, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Horizontal feather
+    const hmask = ctx.createLinearGradient(0, 0, W, 0);
+    hmask.addColorStop(0, 'rgba(0,0,0,1)');
+    hmask.addColorStop(0.25, 'rgba(0,0,0,0)');
+    hmask.addColorStop(0.75, 'rgba(0,0,0,0)');
+    hmask.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = hmask;
+    ctx.fillRect(0, 0, W, H);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // =========================================================================
+  // 6. SCENE, RENDERER, SKY DOME, LIGHTING, MOUNTAINS
+  // =========================================================================
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xc2dbd3);
+  scene.fog = new THREE.FogExp2(0xc7dac6, 0.0068);
+
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 420);
+  camera.position.set(CONFIG.CAM_TITLE_POS.x, CONFIG.CAM_TITLE_POS.y, CONFIG.CAM_TITLE_POS.z);
+  camera.lookAt(CONFIG.CAM_TITLE_TARGET.x, CONFIG.CAM_TITLE_TARGET.y, CONFIG.CAM_TITLE_TARGET.z);
+
+  // Procedural Sky Dome with sun halo & warm horizon
+  const skyGeo = new THREE.SphereGeometry(320, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uSunDir: { value: new THREE.Vector3(0.55, 0.56, 0.32).normalize() },
+      uTopColor: { value: new THREE.Color(0x4b89b8) },
+      uMidColor: { value: new THREE.Color(0x9bc8d8) },
+      uHorizonColor: { value: new THREE.Color(0xe6edd6) },
+      uSunColor: { value: new THREE.Color(0xfff1c4) }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uSunDir;
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSunColor;
+      varying vec3 vDir;
+      void main() {
+        float h = clamp(vDir.y, 0.0, 1.0);
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
+        float sunAmt = max(dot(normalize(vDir), uSunDir), 0.0);
+        col += uSunColor * pow(sunAmt, 10.0) * 0.28;
+        col += vec3(1.0, 0.97, 0.86) * pow(sunAmt, 160.0) * 0.85;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.position.set(40, 0, 20);
+  scene.add(skyMesh);
+
+  // Soft sunlit stylized clouds
+  const cloudGroup = new THREE.Group();
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf6f6ea, transparent: true, opacity: 0.62, fog: false });
+  const cloudRng = createRng(1337);
+  for (let i = 0; i < 12; i++) {
+    const cg = new THREE.Group();
+    const angle = (i / 12) * Math.PI * 2 + cloudRng() * 0.3;
+    const rad = 175 + cloudRng() * 60;
+    cg.position.set(40 + Math.cos(angle) * rad, 48 + cloudRng() * 26, 20 + Math.sin(angle) * rad);
+    cg.lookAt(40, cg.position.y, 20);
+    const puffs = 3 + Math.floor(cloudRng() * 3);
+    for (let p = 0; p < puffs; p++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(8 + cloudRng() * 7, 10, 8), cloudMat);
+      m.position.set((p - puffs * 0.5) * 9, (cloudRng() - 0.5) * 3.5, (cloudRng() - 0.5) * 3);
+      m.scale.set(1.5, 0.58, 0.8);
+      cg.add(m);
+    }
+    cloudGroup.add(cg);
+  }
+  scene.add(cloudGroup);
+
+  // Lights (calibrated for Three.js r160 physically scaled lighting)
+  const hemiLight = new THREE.HemisphereLight(0xd6edff, 0x5c7a3e, 1.85);
+  hemiLight.position.set(40, 50, 20);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff2d2, 2.95);
+  sunLight.position.set(24, 58, 56);
+  sunLight.target.position.set(40, 0, 20);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 160;
+  sunLight.shadow.camera.left = -52;
+  sunLight.shadow.camera.right = 52;
+  sunLight.shadow.camera.top = 34;
+  sunLight.shadow.camera.bottom = -34;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.035;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Warm-cool bounce fill light so shaded backs of explorer and trees read richly
+  const fillLight = new THREE.DirectionalLight(0xb2d4ef, 1.05);
+  fillLight.position.set(-16, 20, 28);
+  scene.add(fillLight);
+
+  // Shared materials & textures
+  const floorTextures = createForestFloorTextures();
+  const outerFloorTex = createOuterFloorTexture();
+  const barkTex = createBarkTexture();
+  const foliageTex = createFoliageTexture();
+  const rockTex = createRockTexture();
+  const tentTex = createTentTexture();
+  const shadowBlobTex = createSoftCircleTexture('rgba(10,16,8,0.48)', 'rgba(10,16,8,0.22)', 'rgba(10,16,8,0)');
+  const sparkTex = createSoftCircleTexture('rgba(255,245,190,1)', 'rgba(255,195,90,0.65)', 'rgba(255,140,40,0)');
+  const rayTex = createGodRayTexture();
+
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92, metalness: 0.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.88, metalness: 0.04, vertexColors: true });
+
+  // =========================================================================
+  // 7. TERRAIN & DISTANT MOUNTAINS
+  // =========================================================================
+  // Outer continuous forest skirt so edges never float in void
+  const skirtGeo = new THREE.PlaneGeometry(520, 520);
+  skirtGeo.rotateX(-Math.PI / 2);
+  const skirtMat = new THREE.MeshStandardMaterial({
+    map: outerFloorTex,
+    roughness: 0.96,
+    metalness: 0.0
+  });
+  const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+  skirtMesh.position.set(40, -0.04, 20);
+  skirtMesh.receiveShadow = true;
+  scene.add(skirtMesh);
+
+  // Playable forest floor [0, 80] x [0, 40]
+  const terrainGeo = new THREE.PlaneGeometry(CONFIG.WORLD_W, CONFIG.WORLD_D, 1, 1);
+  terrainGeo.rotateX(-Math.PI / 2);
+  const terrainMat = new THREE.MeshStandardMaterial({
+    map: floorTextures.map,
+    bumpMap: floorTextures.bumpMap,
+    bumpScale: 0.08,
+    roughness: 0.93,
+    metalness: 0.0
+  });
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+  terrainMesh.position.set(CONFIG.WORLD_W / 2, 0, CONFIG.WORLD_D / 2);
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
+
+  // Subtle natural low border edging markers (logs/rocks placed outside/on boundary line later)
+
+  // Distant mountain ridge ring for sense of scale & temple horizon
+  function buildMountainRange() {
+    const group = new THREE.Group();
+    const rng = createRng(2026);
+    const count = 24;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.14;
+      const dist = 135 + rng() * 55;
+      // Emphasize majestic peaks ahead of the camp (+X direction)
+      const eastFactor = Math.max(0, Math.cos(ang));
+      const h = (26 + rng() * 26) + eastFactor * 24;
+      const r = 22 + rng() * 24;
+      const segs = 6 + Math.floor(rng() * 3);
+      const geo = new THREE.ConeGeometry(r, h, segs, 2);
+      const pos = geo.attributes.position;
+      const colors = [];
+      const baseCol = new THREE.Color(eastFactor > 0.45 ? 0x526b6e : 0x455f55);
+      const snowCol = new THREE.Color(0xdce6df);
+      const tmp = new THREE.Color();
+      for (let v = 0; v < pos.count; v++) {
+        let vx = pos.getX(v);
+        let vy = pos.getY(v);
+        let vz = pos.getZ(v);
+        if (vy < h * 0.45 && vy > -h * 0.45) {
+          const jitter = 0.85 + valueNoise2D(vx * 0.1 + i * 5, vz * 0.1, 809) * 0.32;
+          vx *= jitter;
+          vz *= jitter;
+          pos.setXYZ(v, vx, vy, vz);
+        }
+        const t = clamp((vy + h * 0.5) / h, 0, 1);
+        tmp.copy(baseCol).lerp(snowCol, smoothstep(0.62, 0.92, t) * (eastFactor > 0.2 ? 0.85 : 0.3));
+        colors.push(tmp.r, tmp.g, tmp.b);
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0.0,
+        flatShading: true
+      });
+      const peak = new THREE.Mesh(geo, mat);
+      peak.position.set(40 + Math.cos(ang) * dist, h * 0.46 - 1.5, 20 + Math.sin(ang) * dist);
+      peak.rotation.y = rng() * Math.PI * 2;
+      group.add(peak);
+    }
+    scene.add(group);
+  }
+  buildMountainRange();
+
+  // =========================================================================
+  // 8. COLLISION REGISTRY (Visible seams == Collision seams)
+  // =========================================================================
+  const colliders = [];
+  const treeCanopyRecords = [];
+
+  function addCircleCollider(x, z, r, tag) {
+    colliders.push({ type: 'circle', x, z, r, tag: tag || 'prop' });
+  }
+
+  function addSegmentCollider(x1, z1, x2, z2, r, tag) {
+    colliders.push({ type: 'segment', x1, z1, x2, z2, r, tag: tag || 'log' });
+  }
+
+  function isInClearCorridor(x, z, extraR) {
+    const pad = extraR || 0;
+    // Start area clearing
+    if (Math.hypot(x - CONFIG.START_POS.x, z - CONFIG.START_POS.z) < 4.6 + pad) return true;
+    // Behind start camera corridor & trailhead vista so sign and explorer stay unblocked
+    if (x < 12 && x > -12 && z > 12.6 && z < 27.4) return true;
+    // Destination camp clearing
+    if (Math.hypot(x - CONFIG.CAMP_POS.x, z - CONFIG.CAMP_POS.z) < 5.3 + pad) return true;
+    // Mandatory straight trail corridor (5,20) -> (75,20)
+    if (x > 3 && x < 77 && Math.abs(z - 20) < 4.4 + pad) return true;
+    // Winding dirt path center
+    if (x > 4 && x < 76 && Math.abs(z - trailCenterZ(x)) < 3.9 + pad) return true;
+    // Berry bushes, their forage approaches, and clear trailing camera alcoves (-X side)
+    for (let i = 0; i < CONFIG.BUSHES.length; i++) {
+      const b = CONFIG.BUSHES[i];
+      if (Math.hypot(x - b.x, z - b.z) < 4.0 + pad) return true;
+      if (x > b.x - 13.5 && x < b.x + 1.5 && Math.abs(z - b.z) < 4.2 + pad) return true;
+    }
+    // Side path spurs to Bush A & B
+    if (distPointToSegmentXZ(x, z, 20, trailCenterZ(20), 30, 10).dist < 2.6 + pad) return true;
+    if (distPointToSegmentXZ(x, z, 30, 10, 41, trailCenterZ(41)).dist < 2.6 + pad) return true;
+    if (distPointToSegmentXZ(x, z, 40, trailCenterZ(40), 50, 30).dist < 2.6 + pad) return true;
+    if (distPointToSegmentXZ(x, z, 50, 30, 61, trailCenterZ(61)).dist < 2.6 + pad) return true;
+    return false;
+  }
+
+  function overlapsExistingCollider(x, z, r, margin) {
+    const m = margin || 0.25;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (c.type === 'circle') {
+        if (Math.hypot(x - c.x, z - c.z) < r + c.r + m) return true;
+      } else {
+        if (distPointToSegmentXZ(x, z, c.x1, c.z1, c.x2, c.z2).dist < r + c.r + m) return true;
+      }
+    }
+    return false;
+  }
+
+  function resolvePlayerCollisions(pos) {
+    // Clamp strictly within terrain boundaries [0, 80] x [0, 40]
+    pos.x = clamp(pos.x, CONFIG.PLAYER_MARGIN, CONFIG.WORLD_W - CONFIG.PLAYER_MARGIN);
+    pos.z = clamp(pos.z, CONFIG.PLAYER_MARGIN, CONFIG.WORLD_D - CONFIG.PLAYER_MARGIN);
+
+    const pr = CONFIG.PLAYER_RADIUS;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        let cx, cz, minDist;
+        if (c.type === 'circle') {
+          cx = c.x;
+          cz = c.z;
+          minDist = pr + c.r;
+        } else {
+          const hit = distPointToSegmentXZ(pos.x, pos.z, c.x1, c.z1, c.x2, c.z2);
+          cx = hit.cx;
+          cz = hit.cz;
+          minDist = pr + c.r;
+        }
+        const dx = pos.x - cx;
+        const dz = pos.z - cz;
+        const d = Math.hypot(dx, dz);
+        if (d < minDist) {
+          if (d > 1e-5) {
+            const push = minDist - d;
+            pos.x += (dx / d) * push;
+            pos.z += (dz / d) * push;
+          } else {
+            pos.z += minDist;
+          }
+        }
+      }
+      pos.x = clamp(pos.x, CONFIG.PLAYER_MARGIN, CONFIG.WORLD_W - CONFIG.PLAYER_MARGIN);
+      pos.z = clamp(pos.z, CONFIG.PLAYER_MARGIN, CONFIG.WORLD_D - CONFIG.PLAYER_MARGIN);
+    }
+  }
+
+  // =========================================================================
+  // 9. LANDMARK PROPS BUILDERS
+  // =========================================================================
+  const animatedSwayProps = [];
+  const pinePalette = [0x387038, 0x427c3e, 0x4f8b42, 0x2f6334];
+  const broadleafPalette = [0x57923c, 0x67a343, 0x4b8236, 0x76ad49];
+
+  function createConiferTree(scale, rng, castShadow) {
+    const group = new THREE.Group();
+    const trunkR = 0.36 * scale;
+    const trunkH = 4.2 * scale;
+
+    // Slight flared trunk matching visual & collision radius
+    const trunkGeo = new THREE.CylinderGeometry(trunkR * 0.56, trunkR, trunkH, 9);
+    const trunk = new THREE.Mesh(trunkGeo, barkMat);
+    trunk.position.y = trunkH * 0.5;
+    trunk.castShadow = castShadow;
+    trunk.receiveShadow = true;
+    group.add(trunk);
+
+    // Subtle buttress roots at ground seam
+    const rootGeo = new THREE.CylinderGeometry(trunkR * 0.92, trunkR * 1.12, 0.35 * scale, 7);
+    const root = new THREE.Mesh(rootGeo, barkMat);
+    root.position.y = 0.16 * scale;
+    root.receiveShadow = true;
+    group.add(root);
+
+    // Layered scalloped pine foliage crown (starts above explorer eye-line)
+    const canopy = new THREE.Group();
+    const baseHex = pinePalette[Math.floor(rng() * pinePalette.length)];
+    const tierCount = 4 + (rng() > 0.45 ? 1 : 0);
+    for (let t = 0; t < tierCount; t++) {
+      const frac = t / (tierCount - 1);
+      const radius = lerp(2.25, 0.85, frac) * scale;
+      const coneH = lerp(2.7, 2.0, frac) * scale;
+      const geo = new THREE.ConeGeometry(radius, coneH, 9, 2);
+      // Slight organic scallop displacement on bottom ring vertices
+      const pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const vy = pos.getY(v);
+        if (vy < 0) {
+          const vx = pos.getX(v);
+          const vz = pos.getZ(v);
+          const ang = Math.atan2(vz, vx);
+          const wave = 1 + Math.sin(ang * 4 + t * 1.3) * 0.12;
+          pos.setXYZ(v, vx * wave, vy + Math.sin(ang * 3 + t) * 0.14 * scale, vz * wave);
+        }
+      }
+      geo.computeVertexNormals();
+      const tierCol = new THREE.Color(baseHex).offsetHSL(0.01 * frac, 0.02, 0.06 * frac);
+      const mat = new THREE.MeshStandardMaterial({
+        color: tierCol,
+        map: foliageTex,
+        roughness: 0.88,
+        metalness: 0.0,
+        flatShading: true
+      });
+      const tier = new THREE.Mesh(geo, mat);
+      tier.position.y = (3.25 + t * 1.48) * scale;
+      tier.rotation.y = rng() * Math.PI * 2;
+      tier.castShadow = castShadow;
+      tier.receiveShadow = true;
+      canopy.add(tier);
+    }
+    group.add(canopy);
+    return { group, canopy, trunkR };
+  }
+
+  function createBroadleafTree(scale, rng, castShadow) {
+    const group = new THREE.Group();
+    const trunkR = 0.40 * scale;
+    const trunkH = 3.6 * scale;
+
+    const trunkGeo = new THREE.CylinderGeometry(trunkR * 0.62, trunkR, trunkH, 9);
+    const trunk = new THREE.Mesh(trunkGeo, barkMat);
+    trunk.position.y = trunkH * 0.5;
+    trunk.castShadow = castShadow;
+    trunk.receiveShadow = true;
+    group.add(trunk);
+
+    const canopy = new THREE.Group();
+    canopy.position.y = trunkH * 0.92;
+    const baseHex = broadleafPalette[Math.floor(rng() * broadleafPalette.length)];
+    const lobeCount = 4 + Math.floor(rng() * 3);
+    for (let i = 0; i < lobeCount; i++) {
+      const ang = (i / lobeCount) * Math.PI * 2 + rng() * 0.5;
+      const dist = i === 0 ? 0 : (0.95 + rng() * 0.7) * scale;
+      const rad = (i === 0 ? 1.85 : (1.15 + rng() * 0.55)) * scale;
+      const col = new THREE.Color(baseHex).offsetHSL((rng() - 0.5) * 0.04, 0.02, (i === 0 ? 0.06 : (rng() - 0.3) * 0.06));
+      const mat = new THREE.MeshStandardMaterial({
+        color: col,
+        map: foliageTex,
+        roughness: 0.9,
+        metalness: 0.0,
+        flatShading: true
+      });
+      const geo = new THREE.IcosahedronGeometry(rad, 1);
+      const lobe = new THREE.Mesh(geo, mat);
+      lobe.position.set(Math.cos(ang) * dist, (i === 0 ? 1.8 : 0.75 + rng() * 0.95) * scale, Math.sin(ang) * dist);
+      lobe.scale.set(1.08, 0.84 + rng() * 0.2, 1.04);
+      lobe.castShadow = castShadow;
+      lobe.receiveShadow = true;
+      canopy.add(lobe);
+    }
+
+    // Two visible supporting angled limbs under the crown
+    for (let b = 0; b < 2; b++) {
+      const limbGeo = new THREE.CylinderGeometry(trunkR * 0.25, trunkR * 0.42, 1.8 * scale, 6);
+      const limb = new THREE.Mesh(limbGeo, barkMat);
+      const ang = b * Math.PI + rng() * 0.8;
+      limb.position.set(Math.cos(ang) * 0.45 * scale, -0.15 * scale, Math.sin(ang) * 0.45 * scale);
+      limb.rotation.z = -Math.cos(ang) * 0.55;
+      limb.rotation.x = Math.sin(ang) * 0.55;
+      canopy.add(limb);
+    }
+
+    group.add(canopy);
+    return { group, canopy, trunkR };
+  }
+
+  function createFallenLog(x, z, angle, length, radius, rng) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = angle;
+
+    const geo = new THREE.CylinderGeometry(radius * 0.86, radius, length, 10);
+    geo.rotateZ(Math.PI / 2);
+    const log = new THREE.Mesh(geo, barkMat);
+    log.position.y = radius * 0.80;
+    log.castShadow = true;
+    log.receiveShadow = true;
+    group.add(log);
+
+    // Cut heartwood ends
+    const endMat = new THREE.MeshStandardMaterial({ color: 0xb78c5d, roughness: 0.9 });
+    const endGeo = new THREE.CircleGeometry(radius * 0.83, 10);
+    const leftEnd = new THREE.Mesh(endGeo, endMat);
+    leftEnd.position.set(-length * 0.5 - 0.01, radius * 0.80, 0);
+    leftEnd.rotation.y = -Math.PI / 2;
+    group.add(leftEnd);
+    const rightEnd = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.96, 10), endMat);
+    rightEnd.position.set(length * 0.5 + 0.01, radius * 0.80, 0);
+    rightEnd.rotation.y = Math.PI / 2;
+    group.add(rightEnd);
+
+    // Velvety green moss blanket patches on top
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x4c7e31, roughness: 0.95 });
+    for (let m = 0; m < 3; m++) {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.52, 8, 6), mossMat);
+      patch.position.set((m - 1) * (length * 0.28) + (rng() - 0.5) * 0.3, radius * 1.48, (rng() - 0.5) * radius * 0.3);
+      patch.scale.set(1.5, 0.26, 0.85);
+      group.add(patch);
+    }
+
+    // Tiny shelf mushrooms on the damp side
+    const mushMat = new THREE.MeshStandardMaterial({ color: 0xe6d3aa, roughness: 0.78 });
+    for (let f = 0; f < 3; f++) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.05, 8), mushMat);
+      cap.position.set(-length * 0.18 + f * 0.26, radius * 0.9 + (f % 2) * 0.14, radius * 0.82);
+      cap.scale.set(1.2, 1, 0.7);
+      group.add(cap);
+    }
+
+    scene.add(group);
+    const dx = Math.cos(angle) * (length * 0.48);
+    const dz = -Math.sin(angle) * (length * 0.48);
+    addSegmentCollider(x - dx, z - dz, x + dx, z + dz, radius * 0.92, 'log');
+  }
+
+  function createMossyBoulder(x, z, radius, rng) {
+    const geo = new THREE.IcosahedronGeometry(radius, 2);
+    const pos = geo.attributes.position;
+    const colors = [];
+    const granite = new THREE.Color(0x888b82);
+    const moss = new THREE.Color(0x4b7c32);
+    const tmp = new THREE.Color();
+    const seed = Math.floor(rng() * 10000);
+    for (let v = 0; v < pos.count; v++) {
+      let vx = pos.getX(v);
+      let vy = pos.getY(v);
+      let vz = pos.getZ(v);
+      const n = fbm2D(vx * 1.2 + seed, vz * 1.2 + vy * 0.8, seed, 2);
+      const disp = 0.82 + n * 0.36;
+      vx *= disp;
+      vz *= disp;
+      vy *= disp * 0.72;
+      if (vy < -radius * 0.3) vy = -radius * 0.3;
+      pos.setXYZ(v, vx, vy, vz);
+      const mossAmt = smoothstep(0.18 * radius, 0.56 * radius, vy) * smoothstep(0.35, 0.72, n);
+      tmp.copy(granite).lerp(moss, mossAmt);
+      colors.push(tmp.r, tmp.g, tmp.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, rockMat);
+    mesh.position.set(x, radius * 0.24, z);
+    mesh.rotation.y = rng() * Math.PI * 2;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    addCircleCollider(x, z, radius * 0.88, 'rock');
+  }
+
+  function createFernCluster(x, z, scale, rng) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0x3f7a2c).offsetHSL((rng() - 0.5) * 0.04, 0.05, (rng() - 0.5) * 0.06),
+      roughness: 0.82,
+      side: THREE.DoubleSide
+    });
+    const frondCount = 6 + Math.floor(rng() * 3);
+    for (let i = 0; i < frondCount; i++) {
+      const ang = (i / frondCount) * Math.PI * 2 + (rng() - 0.5) * 0.35;
+      const len = (0.72 + rng() * 0.28) * scale;
+      const geo = new THREE.PlaneGeometry(0.24 * scale, len, 1, 3);
+      geo.translate(0, len * 0.5, 0);
+      const pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) {
+        const py = pos.getY(v);
+        const frac = py / len;
+        pos.setZ(v, frac * frac * 0.48 * scale);
+        pos.setX(v, pos.getX(v) * (1 - frac * 0.72));
+      }
+      geo.computeVertexNormals();
+      const frond = new THREE.Mesh(geo, mat);
+      frond.rotation.order = 'YXZ';
+      frond.rotation.y = ang;
+      frond.rotation.x = 0.62 + rng() * 0.28;
+      frond.castShadow = true;
+      frond.receiveShadow = true;
+      group.add(frond);
+    }
+    scene.add(group);
+  }
+
+  function createWildflowerPatch(x, z, rng, tintColor) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x457c2d, roughness: 0.9 });
+    const petalMat = new THREE.MeshStandardMaterial({ color: tintColor, roughness: 0.65 });
+    const count = 4 + Math.floor(rng() * 4);
+    for (let i = 0; i < count; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = rng() * 0.55;
+      const h = 0.22 + rng() * 0.16;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, h, 4), stemMat);
+      stem.position.set(Math.cos(a) * d, h * 0.5, Math.sin(a) * d);
+      group.add(stem);
+      const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.055, 0), petalMat);
+      flower.position.set(Math.cos(a) * d, h + 0.03, Math.sin(a) * d);
+      group.add(flower);
+    }
+    scene.add(group);
+  }
+
+  // Wooden Trail Sign at Forest Entrance: "FOREST ENTRANCE"
+  function buildEntranceSign() {
+    const group = new THREE.Group();
+    const sx = 8.4;
+    const sz = 15.6;
+    group.position.set(sx, 0, sz);
+    // Face directly toward the trailhead & title camera (-4.8, 4.9, 22.4)
+    group.rotation.y = -1.06;
+
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x5d3d20, roughness: 0.92 });
+    const postGeo = new THREE.BoxGeometry(0.24, 2.35, 0.24);
+    const leftPost = new THREE.Mesh(postGeo, postMat);
+    leftPost.position.set(-1.38, 1.175, -0.07);
+    leftPost.castShadow = true;
+    leftPost.receiveShadow = true;
+    group.add(leftPost);
+
+    const rightPost = new THREE.Mesh(postGeo, postMat);
+    rightPost.position.set(1.38, 1.175, -0.07);
+    rightPost.castShadow = true;
+    rightPost.receiveShadow = true;
+    group.add(rightPost);
+
+    // Pitched rustic roof cap above sign
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x452b16, roughness: 0.94 });
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.14, 0.56), capMat);
+    cap.position.set(0, 2.38, 0.02);
+    cap.castShadow = true;
+    group.add(cap);
+
+    // Sign board with crisp CanvasTexture on BOTH sides (mounted cleanly in front of posts)
+    const signTex = createSignTexture('FOREST ENTRANCE', 'CAMP  70 u', true);
+    const backTex = createSignTexture('FOREST ENTRANCE', 'START TRAIL', false);
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x4c3018, roughness: 0.92 });
+    const frontMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.80, metalness: 0.04 });
+    const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.80, metalness: 0.04 });
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(3.06, 1.24, 0.14),
+      [sideMat, sideMat, sideMat, sideMat, frontMat, backMat]
+    );
+    board.position.set(0, 1.72, 0.09);
+    board.castShadow = true;
+    board.receiveShadow = true;
+    group.add(board);
+
+    // Mossy stones around the post bases
+    const rng = createRng(55);
+    for (let i = 0; i < 4; i++) {
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.24 + rng() * 0.14, 0),
+        new THREE.MeshStandardMaterial({ color: 0x7b8075, roughness: 0.92 })
+      );
+      rock.position.set((i < 2 ? -1.38 : 1.38) + (rng() - 0.5) * 0.45, 0.12, -0.07 + (rng() - 0.5) * 0.42);
+      rock.scale.y = 0.65;
+      group.add(rock);
+    }
+
+    // Small welcoming bollard post on south edge of entrance path
+    const southPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.1, 8), postMat);
+    southPost.position.set(5.4, 0.55, 23.8);
+    southPost.castShadow = true;
+    southPost.receiveShadow = true;
+    scene.add(southPost);
+    addCircleCollider(5.4, 23.8, 0.25, 'post');
+
+    scene.add(group);
+    addCircleCollider(sx, sz, 1.35, 'sign');
+  }
+
+  // Subtle trailside waymarker signpost & stacked stone cairn
+  function buildTrailWaymarkers() {
+    // Timber waymarker near junction to Bush A (21.5, 0, 16.0)
+    const g = new THREE.Group();
+    g.position.set(20.5, 0, 16.0);
+    const wood = new THREE.MeshStandardMaterial({ color: 0x624124, roughness: 0.9 });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 1.75, 7), wood);
+    post.position.y = 0.875;
+    post.castShadow = true;
+    g.add(post);
+
+    const arrowCamp = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 0.24, 0.08),
+      new THREE.MeshStandardMaterial({ map: createSignTexture('CAMP', '', true), roughness: 0.82 })
+    );
+    arrowCamp.position.set(0.32, 1.48, 0);
+    arrowCamp.castShadow = true;
+    g.add(arrowCamp);
+
+    const arrowBerry = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 0.22, 0.08),
+      new THREE.MeshStandardMaterial({ map: createSignTexture('BERRIES', '', false), roughness: 0.82 })
+    );
+    arrowBerry.position.set(0.15, 1.18, -0.32);
+    arrowBerry.rotation.y = Math.PI * 0.30;
+    arrowBerry.castShadow = true;
+    g.add(arrowBerry);
+
+    scene.add(g);
+    addCircleCollider(20.5, 16.0, 0.25, 'waymarker');
+
+    // Stacked stone cairn near junction to Bush B (41.2, 0, 24.4)
+    const cairn = new THREE.Group();
+    cairn.position.set(41.2, 0, 24.4);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d9086, roughness: 0.92, flatShading: true });
+    let curY = 0;
+    const radii = [0.46, 0.35, 0.25, 0.17];
+    radii.forEach((r, idx) => {
+      const s = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stoneMat);
+      s.scale.set(1.15, 0.52, 1.05);
+      s.position.set((idx % 2 === 0 ? 0.02 : -0.02), curY + r * 0.42, 0);
+      s.rotation.y = idx * 0.9;
+      s.castShadow = true;
+      s.receiveShadow = true;
+      cairn.add(s);
+      curY += r * 0.72;
+    });
+    scene.add(cairn);
+    addCircleCollider(41.2, 24.4, 0.52, 'cairn');
+  }
+
+  // Destination Forest Camp (Tent, Campfire, Pennant, Clearing Ring)
+  const campVisuals = {
+    fireLight: null,
+    flames: [],
+    embers: [],
+    smoke: [],
+    flagGeo: null,
+    flagBase: null,
+    clearingRing: null
+  };
+
+  function buildForestCamp() {
+    const cx = CONFIG.CAMP_POS.x;
+    const cz = CONFIG.CAMP_POS.z;
+
+    // Subtle warm clearing ring marking the 4 u radius trigger zone
+    const ringGeo = new THREE.RingGeometry(CONFIG.CAMP_RADIUS - 0.22, CONFIG.CAMP_RADIUS, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xffd578,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(cx, 0.03, cz);
+    scene.add(ring);
+    campVisuals.clearingRing = ring;
+
+    // Low wooden clearing marker stakes around the camp perimeter (non-blocking)
+    const stakeMat = new THREE.MeshStandardMaterial({ color: 0x6c4829, roughness: 0.9 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.35;
+      const sx = cx + Math.cos(a) * CONFIG.CAMP_RADIUS;
+      const sz = cz + Math.sin(a) * CONFIG.CAMP_RADIUS;
+      const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.46, 6), stakeMat);
+      stake.position.set(sx, 0.23, sz);
+      stake.castShadow = true;
+      scene.add(stake);
+    }
+
+    // Canvas A-Frame Expedition Tent inside the clearing at (76.8, 0, 17.0)
+    const tentGroup = new THREE.Group();
+    tentGroup.position.set(76.8, 0, 17.0);
+    tentGroup.rotation.y = -Math.PI * 0.68;
+
+    const tentLen = 3.2;
+    const tentHalfW = 1.45;
+    const tentH = 2.05;
+    const tentShape = new THREE.Shape();
+    tentShape.moveTo(-tentHalfW, 0);
+    tentShape.lineTo(0, tentH);
+    tentShape.lineTo(tentHalfW, 0);
+    tentShape.closePath();
+
+    const tentGeo = new THREE.ExtrudeGeometry(tentShape, { depth: tentLen, bevelEnabled: false });
+    tentGeo.translate(0, 0, -tentLen * 0.5);
+    const tentMat = new THREE.MeshStandardMaterial({
+      map: tentTex,
+      roughness: 0.86,
+      metalness: 0.02
+    });
+    const tentMesh = new THREE.Mesh(tentGeo, tentMat);
+    tentMesh.castShadow = true;
+    tentMesh.receiveShadow = true;
+    tentGroup.add(tentMesh);
+
+    // Dark interior entrance opening & visible rolled sleeping pad
+    const innerDark = new THREE.Mesh(
+      new THREE.ConeGeometry(0.88, 1.55, 3),
+      new THREE.MeshBasicMaterial({ color: 0x1c1712 })
+    );
+    innerDark.position.set(0, 0.72, tentLen * 0.5 - 0.12);
+    innerDark.rotation.y = Math.PI / 6;
+    innerDark.scale.set(0.95, 1, 0.25);
+    tentGroup.add(innerDark);
+
+    const bedroll = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.20, 0.20, 0.9, 10),
+      new THREE.MeshStandardMaterial({ color: 0x3b6e5c, roughness: 0.9 })
+    );
+    bedroll.rotation.z = Math.PI / 2;
+    bedroll.position.set(0.05, 0.20, tentLen * 0.5 - 0.25);
+    tentGroup.add(bedroll);
+
+    // Wooden ridge poles & front brass camp lantern
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c3c20, roughness: 0.9 });
+    const frontPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, tentH + 0.25, 6), poleMat);
+    frontPole.position.set(0, (tentH + 0.25) * 0.5, tentLen * 0.5 + 0.06);
+    frontPole.castShadow = true;
+    tentGroup.add(frontPole);
+
+    const backPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, tentH + 0.18, 6), poleMat);
+    backPole.position.set(0, (tentH + 0.18) * 0.5, -tentLen * 0.5 - 0.04);
+    tentGroup.add(backPole);
+
+    // Guy lines
+    const ropeMat = new THREE.LineBasicMaterial({ color: 0xc2aa7c });
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
+      const pts = [
+        new THREE.Vector3(sx * tentHalfW * 0.55, tentH * 0.45, sz * tentLen * 0.35),
+        new THREE.Vector3(sx * (tentHalfW + 0.65), 0.05, sz * (tentLen * 0.42))
+      ];
+      tentGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ropeMat));
+    });
+
+    // Hanging glowing lantern on front tent pole
+    const lantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.09, 0.24, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd772 })
+    );
+    lantern.position.set(0.2, 1.52, tentLen * 0.5 + 0.12);
+    tentGroup.add(lantern);
+
+    scene.add(tentGroup);
+    addCircleCollider(76.8, 17.0, 1.55, 'tent');
+
+    // Campfire inside clearing at (76.1, 0, 22.8)
+    const fx = 76.1;
+    const fz = 22.8;
+    const fireGroup = new THREE.Group();
+    fireGroup.position.set(fx, 0, fz);
+
+    const ashBed = new THREE.Mesh(
+      new THREE.CircleGeometry(0.75, 16),
+      new THREE.MeshStandardMaterial({ color: 0x2c2520, roughness: 1.0 })
+    );
+    ashBed.rotation.x = -Math.PI / 2;
+    ashBed.position.y = 0.02;
+    fireGroup.add(ashBed);
+
+    const fireStoneMat = new THREE.MeshStandardMaterial({ color: 0x706e67, roughness: 0.9, flatShading: true });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.21, 0), fireStoneMat);
+      st.position.set(Math.cos(a) * 0.78, 0.11, Math.sin(a) * 0.78);
+      st.scale.set(1.15, 0.72, 0.95);
+      st.rotation.y = a;
+      st.castShadow = true;
+      fireGroup.add(st);
+    }
+
+    // Crossed charred firewood logs
+    const woodLogMat = new THREE.MeshStandardMaterial({ color: 0x452a16, roughness: 0.95 });
+    for (let i = 0; i < 3; i++) {
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.05, 7), woodLogMat);
+      lg.rotation.z = Math.PI / 2;
+      lg.rotation.y = (i / 3) * Math.PI + 0.25;
+      lg.position.y = 0.14 + i * 0.04;
+      fireGroup.add(lg);
+    }
+
+    // Multi-layered animated flame cones
+    const flameColors = [0xff4b12, 0xff9224, 0xffe46b];
+    const flameHeights = [1.05, 0.80, 0.50];
+    const flameRadii = [0.36, 0.25, 0.15];
+    for (let i = 0; i < 3; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: flameColors[i],
+        transparent: true,
+        opacity: 0.86 - i * 0.08,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(flameRadii[i], flameHeights[i], 8), mat);
+      cone.position.y = flameHeights[i] * 0.45 + 0.14;
+      fireGroup.add(cone);
+      campVisuals.flames.push(cone);
+    }
+
+    // Warm campfire point light
+    const fireLight = new THREE.PointLight(0xff8e36, 22, 18, 1.6);
+    fireLight.position.set(0, 1.25, 0);
+    fireGroup.add(fireLight);
+    campVisuals.fireLight = fireLight;
+
+    // Rising glowing ember sprites
+    const emberMat = new THREE.SpriteMaterial({
+      map: sparkTex,
+      color: 0xffc65c,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    for (let i = 0; i < 14; i++) {
+      const sp = new THREE.Sprite(emberMat.clone());
+      sp.scale.set(0.16, 0.16, 1);
+      fireGroup.add(sp);
+      campVisuals.embers.push({ sprite: sp, phase: i / 14, speed: 0.35 + (i % 5) * 0.07, angle: i * 1.9 });
+    }
+
+    // Subtle rising camp smoke puffs (visible from down the trail!)
+    const smokeTex = createSoftCircleTexture('rgba(220,224,218,0.34)', 'rgba(205,212,206,0.16)', 'rgba(200,208,202,0)');
+    for (let i = 0; i < 9; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false }));
+      fireGroup.add(sp);
+      campVisuals.smoke.push({ sprite: sp, phase: i / 9 });
+    }
+
+    scene.add(fireGroup);
+    addCircleCollider(fx, fz, 0.85, 'campfire');
+
+    // Camp log bench beside clearing
+    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.0, 8), barkMat);
+    bench.rotation.z = Math.PI / 2;
+    bench.rotation.y = Math.PI * 0.38;
+    bench.position.set(78.2, 0.22, 20.6);
+    bench.castShadow = true;
+    bench.receiveShadow = true;
+    scene.add(bench);
+
+    // Tall Camp Pennant Banner Pole (landmark beacon visible beside tent!)
+    const poleX = 75.6;
+    const poleZ = 15.6;
+    const tallPole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.11, 5.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.88 })
+    );
+    tallPole.position.set(poleX, 2.6, poleZ);
+    tallPole.castShadow = true;
+    scene.add(tallPole);
+
+    const finial = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe6b94c, metalness: 0.5, roughness: 0.35 })
+    );
+    finial.position.set(poleX, 5.25, poleZ);
+    scene.add(finial);
+
+    const flagGeo = new THREE.PlaneGeometry(1.85, 0.95, 8, 2);
+    flagGeo.translate(0.925, 0, 0);
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: 0xd1442e,
+      roughness: 0.72,
+      side: THREE.DoubleSide
+    });
+    const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+    flagMesh.position.set(poleX, 4.65, poleZ);
+    flagMesh.rotation.y = Math.PI * 0.5;
+    flagMesh.castShadow = true;
+    scene.add(flagMesh);
+    campVisuals.flagGeo = flagGeo;
+    campVisuals.flagBase = new Float32Array(flagGeo.attributes.position.array);
+
+    addCircleCollider(poleX, poleZ, 0.22, 'flagpole');
+  }
+
+  // Berry Bushes A (30, 0, 10) and B (50, 0, 30)
+  const bushObjects = [];
+
+  function buildBerryBushes() {
+    CONFIG.BUSHES.forEach((def, idx) => {
+      const rng = createRng(700 + idx * 173);
+      const group = new THREE.Group();
+      group.position.set(def.x, 0, def.z);
+
+      // Woody branching twigs emerging from base
+      const twigMat = new THREE.MeshStandardMaterial({ color: 0x4e321a, roughness: 0.92 });
+      for (let t = 0; t < 7; t++) {
+        const a = (t / 7) * Math.PI * 2 + rng() * 0.3;
+        const h = 0.85 + rng() * 0.5;
+        const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.065, h, 5), twigMat);
+        twig.position.set(Math.cos(a) * 0.16, h * 0.42, Math.sin(a) * 0.16);
+        twig.rotation.z = -Math.cos(a) * (0.38 + rng() * 0.22);
+        twig.rotation.x = Math.sin(a) * (0.38 + rng() * 0.22);
+        twig.castShadow = true;
+        group.add(twig);
+      }
+
+      // Layered leafy shrub clusters
+      const leafGroup = new THREE.Group();
+      const leafCount = 9;
+      for (let i = 0; i < leafCount; i++) {
+        const ang = i === 0 ? 0 : ((i - 1) / (leafCount - 1)) * Math.PI * 2 + rng() * 0.4;
+        const dist = i === 0 ? 0 : (0.35 + rng() * 0.38);
+        const rad = i === 0 ? 0.62 : (0.38 + rng() * 0.18);
+        const col = new THREE.Color(0x2d6d2b).offsetHSL((rng() - 0.5) * 0.04, 0.08, (i === 0 ? 0.08 : rng() * 0.08));
+        const mat = new THREE.MeshStandardMaterial({
+          color: col,
+          map: foliageTex,
+          roughness: 0.84,
+          flatShading: true
+        });
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), mat);
+        puff.position.set(Math.cos(ang) * dist, (i === 0 ? 1.05 : 0.52 + rng() * 0.48), Math.sin(ang) * dist);
+        puff.scale.set(1.12, 0.88, 1.06);
+        puff.castShadow = true;
+        puff.receiveShadow = true;
+        leafGroup.add(puff);
+      }
+      group.add(leafGroup);
+
+      // Glossy plump berries (hidden instantly when foraged)
+      const berryGroup = new THREE.Group();
+      const berryMat = new THREE.MeshStandardMaterial({
+        color: def.color,
+        emissive: def.color,
+        emissiveIntensity: 0.28,
+        roughness: 0.22,
+        metalness: 0.05
+      });
+      const berryGeo = new THREE.SphereGeometry(0.115, 10, 8);
+      for (let b = 0; b < 18; b++) {
+        const phi = rng() * Math.PI * 2;
+        const elev = 0.28 + rng() * 0.92;
+        const rad = 0.72 + rng() * 0.26;
+        const bx = Math.cos(phi) * Math.sin(elev) * rad * 1.15;
+        const by = 0.45 + Math.cos(elev * 0.65) * 0.96 + (rng() - 0.5) * 0.18;
+        const bz = Math.sin(phi) * Math.sin(elev) * rad * 1.15;
+        const berry = new THREE.Mesh(berryGeo, berryMat);
+        berry.position.set(bx, clamp(by, 0.38, 1.48), bz);
+        const s = 0.85 + rng() * 0.38;
+        berry.scale.setScalar(s);
+        berryGroup.add(berry);
+      }
+      group.add(berryGroup);
+
+      // Subtle glowing sparkle motes around unforaged bush so it reads immediately
+      const shimmerGroup = new THREE.Group();
+      const shimmerMat = new THREE.SpriteMaterial({
+        map: sparkTex,
+        color: def.berryHighlight,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const shimmerSprites = [];
+      for (let s = 0; s < 5; s++) {
+        const sp = new THREE.Sprite(shimmerMat.clone());
+        sp.scale.set(0.28, 0.28, 1);
+        shimmerGroup.add(sp);
+        shimmerSprites.push({ sprite: sp, angle: (s / 5) * Math.PI * 2, height: 0.7 + s * 0.2 });
+      }
+      group.add(shimmerGroup);
+
+      // Subtle proximity forage ring on ground (fade in when player approaches)
+      const ringGeo = new THREE.RingGeometry(CONFIG.FORAGE_RADIUS - 0.12, CONFIG.FORAGE_RADIUS, 40);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: def.berryHighlight,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.position.y = 0.04;
+      group.add(ringMesh);
+
+      // Soft contact shadow
+      const sh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 2.6),
+        new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, depthWrite: false })
+      );
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.02;
+      group.add(sh);
+
+      scene.add(group);
+      // Small core shrub collider (much smaller than 3.0 u forage radius)
+      addCircleCollider(def.x, def.z, 0.78, 'bush');
+
+      bushObjects.push({
+        def,
+        group,
+        berryGroup,
+        shimmerGroup,
+        shimmerSprites,
+        ringMat,
+        foraged: false
+      });
+    });
+  }
+
+  // Sunlit volumetric-style light shafts & floating pollen motes
+  const pollenMotes = [];
+  const godRays = [];
+
+  function buildAtmosphereEffects() {
+    const rng = createRng(909);
+    // Dappled sunlight rays slanting down through canopy gaps
+    const rayCoords = [
+      [14, 19], [28, 12], [35, 22], [49, 28], [58, 19], [72, 20]
+    ];
+    rayCoords.forEach(([rx, rz], idx) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: rayTex,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.5 + (idx % 2) * 1.8, 18), mat);
+      mesh.position.set(rx, 8.2, rz);
+      mesh.rotation.z = -0.32;
+      mesh.rotation.y = 0.25 + idx * 0.15;
+      scene.add(mesh);
+      godRays.push({ mesh, baseOpacity: 0.28 + (idx % 3) * 0.06, phase: idx * 1.2 });
+    });
+
+    // Floating sunlit pollen / forest dust motes
+    const moteMat = new THREE.SpriteMaterial({
+      map: sparkTex,
+      color: 0xfff3c8,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    for (let i = 0; i < 65; i++) {
+      const sp = new THREE.Sprite(moteMat);
+      const sz = 0.10 + rng() * 0.11;
+      sp.scale.set(sz, sz, 1);
+      const bx = 4 + rng() * 72;
+      const by = 0.8 + rng() * 6.2;
+      const bz = 4 + rng() * 32;
+      sp.position.set(bx, by, bz);
+      scene.add(sp);
+      pollenMotes.push({ sprite: sp, bx, by, bz, phase: rng() * Math.PI * 2, speed: 0.4 + rng() * 0.6 });
+    }
+  }
+
+  // Build all static landmarks and deterministic forest population
+  function populateForest() {
+    buildEntranceSign();
+    buildTrailWaymarkers();
+    buildForestCamp();
+    buildBerryBushes();
+
+    const rng = createRng(424242);
+
+    // 1. Hand-placed scenic fallen logs beside the path (non-blocking)
+    const logPlacements = [
+      { x: 18.5, z: 27.6, angle: 0.35, len: 4.8, r: 0.42 },
+      { x: 37.8, z: 7.4, angle: -0.28, len: 4.4, r: 0.38 },
+      { x: 61.5, z: 28.8, angle: 0.62, len: 5.0, r: 0.44 },
+      { x: 56.0, z: 11.2, angle: -0.55, len: 4.2, r: 0.36 }
+    ];
+    logPlacements.forEach((lp) => {
+      createFallenLog(lp.x, lp.z, lp.angle, lp.len, lp.r, rng);
+    });
+
+    // 2. Scenic moss-covered boulder outcrops
+    const rockPlacements = [
+      { x: 13.5, z: 12.2, r: 1.15 },
+      { x: 15.2, z: 13.0, r: 0.72 },
+      { x: 25.5, z: 27.8, r: 1.25 },
+      { x: 34.5, z: 14.5, r: 0.90 },
+      { x: 45.5, z: 13.2, r: 1.18 },
+      { x: 63.8, z: 13.6, r: 1.22 },
+      { x: 65.5, z: 14.5, r: 0.75 },
+      { x: 67.2, z: 27.5, r: 1.05 }
+    ];
+    rockPlacements.forEach((rp) => {
+      if (!isInClearCorridor(rp.x, rp.z, rp.r) && !overlapsExistingCollider(rp.x, rp.z, rp.r * 0.9, 0.35)) {
+        createMossyBoulder(rp.x, rp.z, rp.r, rng);
+      }
+    });
+
+    // 3. Playable-area tall trees (mix of layered conifers & broadleaf trees)
+    let placedTrees = 0;
+    for (let attempt = 0; attempt < 420 && placedTrees < 52; attempt++) {
+      const tx = 2 + rng() * (CONFIG.WORLD_W - 4);
+      const tz = 1.6 + rng() * (CONFIG.WORLD_D - 3.2);
+      const scale = 0.88 + rng() * 0.56;
+      const trunkR = 0.42 * scale;
+      if (isInClearCorridor(tx, tz, trunkR + 0.6)) continue;
+      // Keep minimum spacing so canopies don't heavily overlap or jam navigation
+      if (overlapsExistingCollider(tx, tz, trunkR + 0.9, 2.2)) continue;
+      // Also avoid putting a tree right in front of the entrance sign
+      if (Math.hypot(tx - 8.4, tz - 15.8) < 3.6) continue;
+
+      const isConifer = rng() < 0.64;
+      const tree = isConifer ? createConiferTree(scale, rng, true) : createBroadleafTree(scale, rng, true);
+      tree.group.position.set(tx, 0, tz);
+      tree.group.rotation.y = rng() * Math.PI * 2;
+      scene.add(tree.group);
+      addCircleCollider(tx, tz, tree.trunkR * 1.02, 'tree');
+      animatedSwayProps.push({ obj: tree.canopy, phase: rng() * Math.PI * 2, amp: 0.012 + rng() * 0.012 });
+      const canopyMats = [];
+      tree.canopy.traverse((node) => {
+        if (node.isMesh && node.material && node.material.isMeshStandardMaterial) {
+          canopyMats.push(node.material);
+        }
+      });
+      treeCanopyRecords.push({
+        x: tx,
+        z: tz,
+        r: tree.trunkR,
+        canopyR: 2.65 * scale,
+        canopyMats,
+        opacity: 1.0
+      });
+      placedTrees++;
+    }
+
+    // 4. Outer dense framing forest border outside [0, 80] x [0, 40] (no shadows on distant ring for perf)
+    for (let i = 0; i < 95; i++) {
+      let tx, tz;
+      const side = i % 4;
+      if (side === 0) { // North edge z < 0
+        tx = -10 + rng() * 105;
+        tz = -2.2 - rng() * 18;
+      } else if (side === 1) { // South edge z > 40
+        tx = -10 + rng() * 105;
+        tz = 42.2 + rng() * 18;
+      } else if (side === 2) { // East edge behind camp x > 80
+        tx = 82.5 + rng() * 24;
+        tz = -10 + rng() * 60;
+      } else { // West edge behind entrance x < 0 (keep open camera corridor z in [13,27])
+        tx = -2.5 - rng() * 22;
+        tz = -10 + rng() * 60;
+        if (tz > 12.5 && tz < 27.5 && tx > -20) continue;
+      }
+      const scale = 1.05 + rng() * 0.65;
+      const tree = rng() < 0.72 ? createConiferTree(scale, rng, false) : createBroadleafTree(scale, rng, false);
+      tree.group.position.set(tx, 0, tz);
+      tree.group.rotation.y = rng() * Math.PI * 2;
+      scene.add(tree.group);
+    }
+
+    // 5. Lush fern patches & wildflowers along trail edges, logs, rocks, and bush clearings
+    for (let i = 0; i < 95; i++) {
+      const fx = 2 + rng() * 76;
+      const fz = 1.5 + rng() * 37;
+      const paths = distanceToFootpaths(fx, fz);
+      if (paths.dMain < 2.2 || paths.dSide < 1.3) continue;
+      if (Math.hypot(fx - CONFIG.CAMP_POS.x, fz - CONFIG.CAMP_POS.z) < 4.5) continue;
+      if (Math.hypot(fx - CONFIG.START_POS.x, fz - CONFIG.START_POS.z) < 2.8) continue;
+      if (overlapsExistingCollider(fx, fz, 0.35, 0.05)) continue;
+      createFernCluster(fx, fz, 0.8 + rng() * 0.65, rng);
+    }
+
+    const flowerColors = [0xf5d65c, 0xfff8e6, 0x8fb8f0, 0xeb8fa0];
+    for (let i = 0; i < 42; i++) {
+      const wx = 4 + rng() * 72;
+      const wz = 2 + rng() * 36;
+      const paths = distanceToFootpaths(wx, wz);
+      if (paths.dMain < 2.1 || Math.hypot(wx - CONFIG.CAMP_POS.x, wz - CONFIG.CAMP_POS.z) < 4.3) continue;
+      if (overlapsExistingCollider(wx, wz, 0.2, 0.05)) continue;
+      createWildflowerPatch(wx, wz, rng, flowerColors[Math.floor(rng() * flowerColors.length)]);
+    }
+
+    // Subtle organic edge framing bushes/rocks along the [0,80] x [0,40] rim (outside trail)
+    for (let x = 2; x <= 78; x += 4.5) {
+      if (rng() < 0.72) createFernCluster(x + (rng() - 0.5) * 1.4, 0.9 + rng() * 0.6, 1.15, rng);
+      if (rng() < 0.72) createFernCluster(x + (rng() - 0.5) * 1.4, 39.1 - rng() * 0.6, 1.15, rng);
+    }
+
+    buildAtmosphereEffects();
+  }
+
+  // =========================================================================
+  // 10. EXPLORER CHARACTER (Detailed articulated 3D human with backpack)
+  // =========================================================================
+  function createExplorer() {
+    const root = new THREE.Group();
+    root.position.set(CONFIG.START_POS.x, 0, CONFIG.START_POS.z);
+
+    // Local +Z is forward facing! Start facing +X (toward forest camp).
+    const bodyYaw = new THREE.Group();
+    bodyYaw.rotation.y = Math.PI / 2;
+    root.add(bodyYaw);
+
+    // Ground contact shadow decal
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 1.55),
+      new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.025;
+    root.add(contactShadow);
+
+    // Materials chosen for strong natural contrast against forest greens
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b692, roughness: 0.72 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0xdf6e30, roughness: 0.72 }); // warm burnt-orange field jacket
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x455866, roughness: 0.85 });
+    const pantMat = new THREE.MeshStandardMaterial({ color: 0x7c6e4e, roughness: 0.86 }); // khaki-olive hiking pants
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x553822, roughness: 0.80 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x6d4222, roughness: 0.72 });
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x5f8258, roughness: 0.84 }); // sage canvas backpack
+    const packFlapMat = new THREE.MeshStandardMaterial({ color: 0x4a6845, roughness: 0.86 });
+    const bedrollMat = new THREE.MeshStandardMaterial({ color: 0xb63f38, roughness: 0.86 });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xb5915d, roughness: 0.84 }); // weathered canvas sun hat
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x362417, roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9b355, metalness: 0.65, roughness: 0.3 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xb8352e, roughness: 0.82 });
+
+    // Pelvis / bobbing upper hierarchy
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.y = 0.90;
+    bodyYaw.add(torsoGroup);
+
+    // Hips / belt
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.28), pantMat);
+    pelvis.position.y = 0.04;
+    pelvis.castShadow = true;
+    pelvis.receiveShadow = true;
+    torsoGroup.add(pelvis);
+
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.30), leatherMat);
+    belt.position.y = 0.12;
+    torsoGroup.add(belt);
+
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.07, 0.04), brassMat);
+    buckle.position.set(0, 0.12, 0.155);
+    torsoGroup.add(buckle);
+
+    // Torso field jacket
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.56, 0.31), jacketMat);
+    chest.position.y = 0.42;
+    chest.castShadow = true;
+    chest.receiveShadow = true;
+    torsoGroup.add(chest);
+
+    // Dark undershirt V-panel & shoulder pack straps on front
+    const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.03), shirtMat);
+    shirtFront.position.set(0, 0.54, 0.152);
+    torsoGroup.add(shirtFront);
+
+    [-0.145, 0.145].forEach((sx) => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.54, 0.04), leatherMat);
+      strap.position.set(sx, 0.43, 0.155);
+      torsoGroup.add(strap);
+    });
+
+    // Red bandana scarf around neck + subtle trailing tail
+    const scarfCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.175, 0.10, 12), scarfMat);
+    scarfCollar.position.y = 0.72;
+    torsoGroup.add(scarfCollar);
+
+    const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.04), scarfMat);
+    scarfTail.position.set(0.06, 0.60, -0.17);
+    scarfTail.rotation.x = 0.25;
+    torsoGroup.add(scarfTail);
+
+    // Neck & Head
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 0.80;
+    torsoGroup.add(headGroup);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.12, 10), skinMat);
+    neck.position.y = 0.0;
+    headGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 14), skinMat);
+    head.position.y = 0.19;
+    head.scale.set(0.95, 1.04, 1.0);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // Short dark hair back/sides
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.198, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+    hair.position.set(0, 0.215, -0.015);
+    hair.rotation.x = -0.35;
+    headGroup.add(hair);
+
+    // Eyes, nose, ears for 360-degree readability
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1812 });
+    [-0.065, 0.065].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
+      eye.position.set(ex, 0.20, 0.175);
+      headGroup.add(eye);
+    });
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.075, 6), skinMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.165, 0.20);
+    headGroup.add(nose);
+
+    [-0.185, 0.185].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), skinMat);
+      ear.position.set(ex, 0.18, 0);
+      headGroup.add(ear);
+    });
+
+    // Wide-brimmed explorer canvas hat
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.035, 18), hatMat);
+    brim.position.set(0, 0.315, 0.01);
+    brim.scale.set(0.95, 1, 1.08);
+    brim.castShadow = true;
+    headGroup.add(brim);
+
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.185, 0.18, 14), hatMat);
+    crown.position.set(0, 0.41, 0);
+    crown.scale.set(0.95, 1, 1.06);
+    crown.castShadow = true;
+    headGroup.add(crown);
+
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.185, 0.045, 14), leatherMat);
+    hatBand.position.set(0, 0.35, 0);
+    hatBand.scale.set(0.95, 1, 1.06);
+    headGroup.add(hatBand);
+
+    // Detailed Backpack on -Z (prominent in third-person follow camera!)
+    const backpackPivot = new THREE.Group();
+    backpackPivot.position.set(0, 0.46, -0.17);
+    torsoGroup.add(backpackPivot);
+
+    const packBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.24), packMat);
+    packBody.position.set(0, -0.02, -0.11);
+    packBody.castShadow = true;
+    packBody.receiveShadow = true;
+    backpackPivot.add(packBody);
+
+    const packFlap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.26), packFlapMat);
+    packFlap.position.set(0, 0.20, -0.11);
+    packFlap.castShadow = true;
+    backpackPivot.add(packFlap);
+
+    // Straps & brass buckles on pack back
+    [-0.12, 0.12].forEach((sx) => {
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.03), leatherMat);
+      s.position.set(sx, 0.05, -0.235);
+      backpackPivot.add(s);
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.055, 0.04), brassMat);
+      bk.position.set(sx, -0.02, -0.242);
+      backpackPivot.add(bk);
+    });
+
+    // Side canteen pocket
+    const canteen = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.18, 10), brassMat);
+    canteen.position.set(-0.24, -0.06, -0.10);
+    canteen.castShadow = true;
+    backpackPivot.add(canteen);
+
+    // Rolled wool bedroll strapped horizontally atop backpack
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.48, 12), bedrollMat);
+    roll.rotation.z = Math.PI / 2;
+    roll.position.set(0, 0.33, -0.11);
+    roll.castShadow = true;
+    backpackPivot.add(roll);
+
+    // Hanging tiny brass camping mug with subtle sway
+    const mugPivot = new THREE.Group();
+    mugPivot.position.set(0.22, -0.12, -0.20);
+    backpackPivot.add(mugPivot);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.10, 10), brassMat);
+    mug.position.y = -0.07;
+    mugPivot.add(mug);
+
+    // Arms pivoting at shoulders
+    function createArm(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.32, 0.62, 0);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.30, 10), jacketMat);
+      upper.position.y = -0.14;
+      upper.castShadow = true;
+      pivot.add(upper);
+
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.052, 0.25, 10), skinMat);
+      forearm.position.y = -0.37;
+      forearm.castShadow = true;
+      pivot.add(forearm);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), skinMat);
+      hand.position.y = -0.51;
+      pivot.add(hand);
+      return pivot;
+    }
+
+    const leftArm = createArm(-1);
+    const rightArm = createArm(1);
+    torsoGroup.add(leftArm);
+    torsoGroup.add(rightArm);
+
+    // Wooden hiking walking staff in right hand
+    const staff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.032, 1.52, 7),
+      new THREE.MeshStandardMaterial({ color: 0x6e4726, roughness: 0.85 })
+    );
+    staff.position.set(0.02, -0.28, 0.12);
+    staff.rotation.x = 0.22;
+    staff.castShadow = true;
+    rightArm.add(staff);
+
+    // Legs pivoting at hips
+    function createLeg(side) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.135, 0.86, 0);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.080, 0.44, 10), pantMat);
+      thigh.position.y = -0.22;
+      thigh.castShadow = true;
+      thigh.receiveShadow = true;
+      pivot.add(thigh);
+
+      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.34, 10), pantMat);
+      calf.position.y = -0.56;
+      calf.castShadow = true;
+      pivot.add(calf);
+
+      const bootAnkle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.16), bootMat);
+      bootAnkle.position.set(0, -0.77, 0.01);
+      bootAnkle.castShadow = true;
+      pivot.add(bootAnkle);
+
+      const bootToe = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.09, 0.14), bootMat);
+      bootToe.position.set(0, -0.79, 0.11);
+      bootToe.castShadow = true;
+      pivot.add(bootToe);
+
+      return pivot;
+    }
+
+    const leftLeg = createLeg(-1);
+    const rightLeg = createLeg(1);
+    bodyYaw.add(leftLeg);
+    bodyYaw.add(rightLeg);
+
+    scene.add(root);
+
+    return {
+      root,
+      bodyYaw,
+      torsoGroup,
+      headGroup,
+      backpackPivot,
+      mugPivot,
+      scarfTail,
+      leftArm,
+      rightArm,
+      leftLeg,
+      rightLeg,
+      facingYaw: Math.PI / 2,
+      walkPhase: 0,
+      blend: 0,
+      lastStepHalf: 0,
+      stepCount: 0
+    };
+  }
+
+  // Footstep dust puffs pool
+  const dustPool = [];
+  const dustTex = createSoftCircleTexture('rgba(196,174,132,0.5)', 'rgba(176,154,114,0.22)', 'rgba(160,140,100,0)');
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, transparent: true, opacity: 0, depthWrite: false }));
+    sp.visible = false;
+    scene.add(sp);
+    dustPool.push({ sprite: sp, age: 99, maxAge: 0.55, vx: 0, vy: 0, vz: 0 });
+  }
+  let dustCursor = 0;
+
+  function spawnDustPuff(x, z, rngBias) {
+    const p = dustPool[dustCursor % dustPool.length];
+    dustCursor++;
+    p.age = 0;
+    p.maxAge = 0.52;
+    p.sprite.visible = true;
+    p.sprite.position.set(x + Math.sin(rngBias * 1.7) * 0.18, 0.14, z + Math.cos(rngBias * 2.3) * 0.18);
+    p.sprite.scale.set(0.28, 0.28, 1);
+    p.sprite.material.opacity = 0.55;
+    p.vx = Math.sin(rngBias * 3.1) * 0.25;
+    p.vy = 0.42;
+    p.vz = Math.cos(rngBias * 2.9) * 0.25;
+  }
+
+  // Build world & character
+  populateForest();
+  const explorer = createExplorer();
+
+  // =========================================================================
+  // 11. MINIMAP RENDERER (Compact woodland scout sketch)
+  // =========================================================================
+  const minimapCanvas = document.getElementById('minimap');
+  const mctx = minimapCanvas.getContext('2d');
+
+  function renderMinimap() {
+    const W = minimapCanvas.width;
+    const H = minimapCanvas.height;
+    mctx.clearRect(0, 0, W, H);
+
+    // Woodland dark moss backing
+    mctx.fillStyle = '#233626';
+    mctx.fillRect(0, 0, W, H);
+
+    // Subtle grid contour lines
+    mctx.strokeStyle = 'rgba(200, 218, 175, 0.08)';
+    mctx.lineWidth = 1;
+    for (let x = 10; x < CONFIG.WORLD_W; x += 10) {
+      const mx = (x / CONFIG.WORLD_W) * W;
+      mctx.beginPath(); mctx.moveTo(mx, 0); mctx.lineTo(mx, H); mctx.stroke();
+    }
+    for (let z = 10; z < CONFIG.WORLD_D; z += 10) {
+      const my = (z / CONFIG.WORLD_D) * H;
+      mctx.beginPath(); mctx.moveTo(0, my); mctx.lineTo(W, my); mctx.stroke();
+    }
+
+    const toX = (wx) => (wx / CONFIG.WORLD_W) * W;
+    const toY = (wz) => (wz / CONFIG.WORLD_D) * H;
+
+    // Subtle tree dots
+    mctx.fillStyle = 'rgba(46, 86, 44, 0.85)';
+    for (let i = 0; i < treeCanopyRecords.length; i++) {
+      const t = treeCanopyRecords[i];
+      mctx.beginPath();
+      mctx.arc(toX(t.x), toY(t.z), 4.2, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    // Side trails to berry bushes
+    mctx.strokeStyle = 'rgba(196, 166, 114, 0.45)';
+    mctx.lineWidth = 4;
+    mctx.lineCap = 'round';
+    mctx.beginPath();
+    mctx.moveTo(toX(20), toY(trailCenterZ(20)));
+    mctx.lineTo(toX(30), toY(10));
+    mctx.lineTo(toX(41), toY(trailCenterZ(41)));
+    mctx.moveTo(toX(40), toY(trailCenterZ(40)));
+    mctx.lineTo(toX(50), toY(30));
+    mctx.lineTo(toX(61), toY(trailCenterZ(61)));
+    mctx.stroke();
+
+    // Main dirt trail
+    mctx.strokeStyle = 'rgba(210, 178, 122, 0.78)';
+    mctx.lineWidth = 8;
+    mctx.beginPath();
+    for (let x = 5; x <= 75; x += 2) {
+      if (x === 5) mctx.moveTo(toX(x), toY(trailCenterZ(x)));
+      else mctx.lineTo(toX(x), toY(trailCenterZ(x)));
+    }
+    mctx.stroke();
+
+    // Camp clearing circle
+    mctx.fillStyle = 'rgba(255, 204, 102, 0.25)';
+    mctx.strokeStyle = '#ffd573';
+    mctx.lineWidth = 2;
+    mctx.beginPath();
+    mctx.arc(toX(CONFIG.CAMP_POS.x), toY(CONFIG.CAMP_POS.z), toX(CONFIG.CAMP_RADIUS), 0, Math.PI * 2);
+    mctx.fill();
+    mctx.stroke();
+
+    // Berry bushes markers
+    bushObjects.forEach((b) => {
+      if (b.foraged) {
+        mctx.strokeStyle = 'rgba(160, 185, 148, 0.55)';
+        mctx.lineWidth = 2;
+        mctx.beginPath();
+        mctx.arc(toX(b.def.x), toY(b.def.z), 6, 0, Math.PI * 2);
+        mctx.stroke();
+      } else {
+        mctx.fillStyle = b.def.id === 'A' ? '#ff5768' : '#5e96ff';
+        mctx.strokeStyle = '#fff5df';
+        mctx.lineWidth = 2;
+        mctx.beginPath();
+        mctx.arc(toX(b.def.x), toY(b.def.z), 6.8, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.stroke();
+      }
+    });
+
+    // Entrance dot
+    mctx.fillStyle = '#c8e0b8';
+    mctx.beginPath();
+    mctx.arc(toX(CONFIG.START_POS.x), toY(CONFIG.START_POS.z), 4.5, 0, Math.PI * 2);
+    mctx.fill();
+
+    // Explorer directional arrow
+    const px = toX(explorer.root.position.x);
+    const py = toY(explorer.root.position.z);
+    mctx.save();
+    mctx.translate(px, py);
+    // In canvas coords, +X is right, +Y is +Z down; local +Z mapped via facingYaw: dx=sin, dz=cos
+    const rot = Math.atan2(Math.cos(explorer.facingYaw), Math.sin(explorer.facingYaw));
+    mctx.rotate(rot);
+    mctx.fillStyle = '#fff6dc';
+    mctx.strokeStyle = '#c95a22';
+    mctx.lineWidth = 2.5;
+    mctx.beginPath();
+    mctx.moveTo(9, 0);
+    mctx.lineTo(-6, -6);
+    mctx.lineTo(-3, 0);
+    mctx.lineTo(-6, 6);
+    mctx.closePath();
+    mctx.fill();
+    mctx.stroke();
+    mctx.restore();
+  }
+
+  // =========================================================================
+  // 12. GAME STATE, UI, INPUT & LOOP
+  // =========================================================================
+  const dom = {
+    hud: document.getElementById('hud'),
+    hudFood: document.getElementById('hud-food'),
+    hudTime: document.getElementById('hud-time'),
+    hudTimeDot: document.getElementById('hud-time-dot'),
+    hudBerries: document.getElementById('hud-berries'),
+    hudDistance: document.getElementById('hud-distance'),
+    foragePrompt: document.getElementById('forage-prompt'),
+    toastContainer: document.getElementById('toast-container'),
+    titleOverlay: document.getElementById('title-overlay'),
+    titleObjective: document.getElementById('title-objective'),
+    endOverlay: document.getElementById('end-overlay'),
+    endEyebrow: document.getElementById('end-eyebrow'),
+    endHeader: document.getElementById('end-header'),
+    endGrade: document.getElementById('end-grade'),
+    endScore: document.getElementById('end-score'),
+    endConsumed: document.getElementById('end-consumed'),
+    endBerries: document.getElementById('end-berries'),
+    endRemaining: document.getElementById('end-remaining'),
+    endScoreFood: document.getElementById('end-score-food'),
+    endScoreBerries: document.getElementById('end-score-berries'),
+    endScoreTime: document.getElementById('end-score-time'),
+    btnStart: document.getElementById('btn-start'),
+    btnRestart: document.getElementById('btn-restart')
+  };
+
+  let legStartFood = loadFoodFromStorage();
+
+  const state = {
+    phase: 'title', // "title" | "playing" | "complete" | "failed"
+    currentLeg: 1,
+    foodRemaining: legStartFood,
+    foodConsumed: 0,
+    timeRemaining: CONFIG.TIME_LIMIT,
+    berriesForaged: 0,
+    distanceToCamp: Math.hypot(CONFIG.CAMP_POS.x - CONFIG.START_POS.x, CONFIG.CAMP_POS.z - CONFIG.START_POS.z),
+    score: 0,
+    grade: null,
+    simTime: 0
+  };
+
+  dom.titleObjective.textContent = 'Leg 1: Reach the forest camp. Starting food: ' + legStartFood + '.';
+
+  const keys = Object.create(null);
+  const camCurrentPos = new THREE.Vector3(CONFIG.CAM_TITLE_POS.x, CONFIG.CAM_TITLE_POS.y, CONFIG.CAM_TITLE_POS.z);
+  const camCurrentTarget = new THREE.Vector3(CONFIG.CAM_TITLE_TARGET.x, CONFIG.CAM_TITLE_TARGET.y, CONFIG.CAM_TITLE_TARGET.z);
+  const desiredCamPos = new THREE.Vector3();
+  const desiredCamTarget = new THREE.Vector3();
+  const tmpVecA = new THREE.Vector3();
+  const tmpVecB = new THREE.Vector3();
+
+  function showToast(text, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || 'food');
+    el.textContent = text;
+    dom.toastContainer.appendChild(el);
+    window.setTimeout(() => {
+      el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-10px)';
+      window.setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 260);
+    }, kind === 'reset' ? 1740 : 1450);
+  }
+
+  function computeScoreAndGrade() {
+    const foodPts = Math.round(state.foodRemaining * 50);
+    const berryPts = state.berriesForaged * 30;
+    const timePts = Math.floor(Math.max(0, state.timeRemaining)) * 2;
+    const total = Math.floor(foodPts + berryPts + timePts);
+    let grade = 'C';
+    if (total >= 1150) grade = 'S';
+    else if (total >= 1000) grade = 'A';
+    else if (total >= 850) grade = 'B';
+    return { foodPts, berryPts, timePts, total, grade };
+  }
+
+  function updateHUD() {
+    dom.hudFood.textContent = 'Food: ' + state.foodRemaining;
+    const displaySec = Math.ceil(Math.max(0, state.timeRemaining));
+    dom.hudTime.textContent = 'Time: ' + displaySec + ' s';
+    dom.hudTimeDot.classList.toggle('urgent', displaySec <= 20);
+    dom.hudBerries.textContent = 'Berries: ' + state.berriesForaged + ' / ' + CONFIG.BUSHES.length;
+    dom.hudDistance.textContent = 'Distance to Camp: ' + state.distanceToCamp.toFixed(1) + ' u';
+  }
+
+  function syncArenaState() {
+    window.__arena_state = {
+      phase: state.phase,
+      currentLeg: state.currentLeg,
+      foodRemaining: state.foodRemaining,
+      timeRemaining: Number(state.timeRemaining.toFixed(3)),
+      berriesForaged: state.berriesForaged,
+      distanceToCamp: Number(state.distanceToCamp.toFixed(3)),
+      explorerPosition: {
+        x: Number(explorer.root.position.x.toFixed(3)),
+        y: Number(explorer.root.position.y.toFixed(3)),
+        z: Number(explorer.root.position.z.toFixed(3))
+      },
+      score: state.score,
+      grade: state.grade
+    };
+  }
+
+  function setOverlays() {
+    dom.titleOverlay.classList.toggle('visible', state.phase === 'title');
+    dom.hud.classList.toggle('visible', state.phase === 'playing');
+    dom.endOverlay.classList.toggle('visible', state.phase === 'complete' || state.phase === 'failed');
+    if (state.phase !== 'playing') {
+      dom.foragePrompt.classList.remove('visible');
+    }
+  }
+
+  function showEndScreen(isWin) {
+    const res = computeScoreAndGrade();
+    state.score = res.total;
+    state.grade = res.grade;
+
+    dom.endEyebrow.textContent = isWin ? 'Forest Passage Cleared' : 'Expedition Halted';
+    dom.endHeader.textContent = isWin ? 'LEG 1: FOREST COMPLETE' : 'TIME EXPIRED';
+    dom.endHeader.classList.toggle('failed', !isWin);
+
+    dom.endGrade.textContent = res.grade;
+    dom.endGrade.className = 'grade-badge grade-' + res.grade;
+    dom.endScore.textContent = String(res.total);
+    dom.endConsumed.textContent = String(state.foodConsumed);
+    dom.endBerries.textContent = state.berriesForaged + ' / ' + CONFIG.BUSHES.length;
+    dom.endRemaining.textContent = String(state.foodRemaining);
+    dom.endScoreFood.textContent = '+' + res.foodPts;
+    dom.endScoreBerries.textContent = '+' + res.berryPts;
+    dom.endScoreTime.textContent = '+' + res.timePts;
+
+    setOverlays();
+    updateHUD();
+    syncArenaState();
+  }
+
+  function resetLegEntities() {
+    explorer.root.position.set(CONFIG.START_POS.x, 0, CONFIG.START_POS.z);
+    explorer.facingYaw = Math.PI / 2;
+    explorer.bodyYaw.rotation.y = explorer.facingYaw;
+    explorer.walkPhase = 0;
+    explorer.blend = 0;
+    explorer.torsoGroup.position.y = 0.90;
+    explorer.leftLeg.rotation.x = 0;
+    explorer.rightLeg.rotation.x = 0;
+    explorer.leftArm.rotation.x = 0;
+    explorer.rightArm.rotation.x = 0;
+    explorer.backpackPivot.rotation.set(0, 0, 0);
+
+    bushObjects.forEach((b) => {
+      b.foraged = false;
+      b.berryGroup.visible = true;
+      b.shimmerGroup.visible = true;
+      b.ringMat.opacity = 0;
+    });
+
+    dustPool.forEach((p) => {
+      p.age = 99;
+      p.sprite.visible = false;
+    });
+
+    state.timeRemaining = CONFIG.TIME_LIMIT;
+    state.berriesForaged = 0;
+    state.foodConsumed = 0;
+    state.score = 0;
+    state.grade = null;
+    state.distanceToCamp = Math.hypot(CONFIG.CAMP_POS.x - explorer.root.position.x, CONFIG.CAMP_POS.z - explorer.root.position.z);
+  }
+
+  function startLeg() {
+    AudioFX.unlock();
+    if (state.phase === 'title') {
+      state.phase = 'playing';
+      setOverlays();
+      updateHUD();
+      syncArenaState();
+    }
+  }
+
+  function restartCurrentLeg() {
+    AudioFX.unlock();
+    state.foodRemaining = legStartFood;
+    saveFoodToStorage(state.foodRemaining);
+    resetLegEntities();
+    if (state.phase !== 'title') {
+      state.phase = 'playing';
+    }
+    dom.titleObjective.textContent = 'Leg 1: Reach the forest camp. Starting food: ' + legStartFood + '.';
+    setOverlays();
+    updateHUD();
+    syncArenaState();
+  }
+
+  function resetWholeExpedition() {
+    AudioFX.unlock();
+    clearExpeditionStorage();
+    legStartFood = CONFIG.DEFAULT_FOOD;
+    state.foodRemaining = CONFIG.DEFAULT_FOOD;
+    resetLegEntities();
+    if (state.phase === 'complete' || state.phase === 'failed') {
+      state.phase = 'playing';
+    }
+    dom.titleObjective.textContent = 'Leg 1: Reach the forest camp. Starting food: ' + legStartFood + '.';
+    setOverlays();
+    updateHUD();
+    showToast('Expedition reset.', 'reset');
+    syncArenaState();
+  }
+
+  function tryForageNearbyBush() {
+    if (state.phase !== 'playing') return;
+    const px = explorer.root.position.x;
+    const pz = explorer.root.position.z;
+    for (let i = 0; i < bushObjects.length; i++) {
+      const b = bushObjects[i];
+      if (b.foraged) continue;
+      const d = Math.hypot(px - b.def.x, pz - b.def.z);
+      if (d <= CONFIG.FORAGE_RADIUS) {
+        b.foraged = true;
+        b.berryGroup.visible = false;
+        b.shimmerGroup.visible = false;
+        b.ringMat.opacity = 0;
+        state.berriesForaged += 1;
+        state.foodRemaining += b.def.yield;
+        saveFoodToStorage(state.foodRemaining);
+        showToast('+1 FOOD', 'food');
+        AudioFX.playForage();
+        updateHUD();
+        syncArenaState();
+        return;
+      }
+    }
+  }
+
+  // Input listeners
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Space') {
+      e.preventDefault();
+    }
+    keys[code] = true;
+
+    if (!e.repeat) {
+      if (code === 'Enter' && state.phase === 'title') {
+        e.preventDefault();
+        startLeg();
+      } else if (code === 'KeyE') {
+        tryForageNearbyBush();
+      } else if (code === 'KeyR') {
+        restartCurrentLeg();
+      } else if (code === 'KeyC') {
+        resetWholeExpedition();
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+  });
+
+  dom.btnStart.addEventListener('click', startLeg);
+  dom.btnRestart.addEventListener('click', restartCurrentLeg);
+
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+
+  // =========================================================================
+  // 13. CAMERA FOLLOW WITH ANTI-CLIPPING
+  // =========================================================================
+  function updateCamera(dt) {
+    if (state.phase === 'title') {
+      const sway = Math.sin(state.simTime * 0.42) * 0.45;
+      desiredCamPos.set(CONFIG.CAM_TITLE_POS.x, CONFIG.CAM_TITLE_POS.y + sway * 0.25, CONFIG.CAM_TITLE_POS.z + sway);
+      desiredCamTarget.set(CONFIG.CAM_TITLE_TARGET.x, CONFIG.CAM_TITLE_TARGET.y, CONFIG.CAM_TITLE_TARGET.z);
+    } else if (state.phase === 'complete') {
+      // Warm gentle scenic view framing the explorer, tent, and glowing campfire
+      const px = explorer.root.position.x;
+      const pz = explorer.root.position.z;
+      const orbit = Math.sin(state.simTime * 0.35) * 1.6;
+      desiredCamPos.set(px - 8.5, 5.2, pz + 3.2 + orbit);
+      desiredCamTarget.set(CONFIG.CAMP_POS.x + 0.6, 1.35, CONFIG.CAMP_POS.z);
+    } else {
+      const px = explorer.root.position.x;
+      const pz = explorer.root.position.z;
+      desiredCamPos.set(px + CONFIG.CAM_OFFSET.x, CONFIG.CAM_OFFSET.y, pz + CONFIG.CAM_OFFSET.z);
+      desiredCamTarget.set(px + CONFIG.CAM_LOOK_AHEAD.x, CONFIG.CAM_LOOK_AHEAD.y, pz + CONFIG.CAM_LOOK_AHEAD.z);
+    }
+
+    // Check line-of-sight between explorer and camera against trees (smooth fade, no jump/flip)
+    const ex = explorer.root.position.x;
+    const ez = explorer.root.position.z;
+    const fadeAlpha = 1 - Math.exp(-10.0 * dt);
+    for (let i = 0; i < treeCanopyRecords.length; i++) {
+      const tr = treeCanopyRecords[i];
+      const hit = distPointToSegmentXZ(tr.x, tr.z, ex, ez, desiredCamPos.x, desiredCamPos.z);
+      const blocksView = (hit.t > 0.08 && hit.t < 1.12 && hit.dist < tr.canopyR * 0.92);
+      const nearCam = Math.hypot(tr.x - camCurrentPos.x, tr.z - camCurrentPos.z) < tr.canopyR + 1.4;
+      const targetOp = (state.phase !== 'title' && (blocksView || nearCam)) ? 0.14 : 1.0;
+      if (Math.abs(tr.opacity - targetOp) > 0.005) {
+        tr.opacity = lerp(tr.opacity, targetOp, fadeAlpha);
+        if (tr.opacity > 0.985 && targetOp === 1.0) tr.opacity = 1.0;
+        const useTrans = tr.opacity < 0.99;
+        for (let m = 0; m < tr.canopyMats.length; m++) {
+          const mat = tr.canopyMats[m];
+          if (mat.transparent !== useTrans) {
+            mat.transparent = useTrans;
+            mat.depthWrite = !useTrans;
+            mat.needsUpdate = true;
+          }
+          mat.opacity = tr.opacity;
+        }
+      }
+      if (hit.t > 0.12 && hit.t < 0.98 && hit.dist < tr.r + 0.95) {
+        desiredCamPos.y = Math.max(desiredCamPos.y, 7.2);
+      }
+    }
+
+    // Never allow camera below y = 1.0 or too close to explorer model
+    desiredCamPos.y = Math.max(desiredCamPos.y, 1.25);
+
+    const posAlpha = 1 - Math.exp(-5.4 * dt);
+    const tgtAlpha = 1 - Math.exp(-7.6 * dt);
+    camCurrentPos.lerp(desiredCamPos, posAlpha);
+    camCurrentTarget.lerp(desiredCamTarget, tgtAlpha);
+
+    camCurrentPos.y = Math.max(camCurrentPos.y, 1.2);
+    tmpVecA.subVectors(camCurrentPos, tmpVecB.set(ex, 1.2, ez));
+    if (tmpVecA.length() < 3.4) {
+      tmpVecA.normalize().multiplyScalar(3.4);
+      camCurrentPos.copy(tmpVecB).add(tmpVecA);
+      camCurrentPos.y = Math.max(camCurrentPos.y, 1.25);
+    }
+
+    camera.position.copy(camCurrentPos);
+    camera.lookAt(camCurrentTarget);
+  }
+
+  // =========================================================================
+  // 14. ANIMATION & SIMULATION UPDATE
+  // =========================================================================
+  function updateEnvironment(dt, t) {
+    // Gentle canopy breeze sway
+    for (let i = 0; i < animatedSwayProps.length; i++) {
+      const item = animatedSwayProps[i];
+      item.obj.rotation.z = Math.sin(t * 1.15 + item.phase) * item.amp;
+      item.obj.rotation.x = Math.cos(t * 0.85 + item.phase * 1.3) * item.amp * 0.65;
+    }
+
+    // Campfire flicker, embers & rising smoke
+    const flicker = Math.sin(t * 13.7) * 0.14 + Math.cos(t * 21.3) * 0.08;
+    if (campVisuals.fireLight) {
+      campVisuals.fireLight.intensity = 22 + flicker * 8;
+    }
+    campVisuals.flames.forEach((cone, idx) => {
+      const f = Math.sin(t * (11.5 + idx * 3.1) + idx * 1.7);
+      cone.scale.set(1 + f * 0.09, 1 + Math.abs(f) * 0.16, 1 - f * 0.08);
+      cone.rotation.z = Math.sin(t * 6.5 + idx) * 0.08;
+    });
+    campVisuals.embers.forEach((e) => {
+      const p = (e.phase + t * e.speed) % 1;
+      const rad = 0.15 + p * 0.55;
+      e.sprite.position.set(Math.cos(e.angle + p * 4.5) * rad, 0.35 + p * 2.8, Math.sin(e.angle + p * 4.5) * rad);
+      e.sprite.material.opacity = (1 - p) * smoothstep(0, 0.12, p) * 0.9;
+      const sz = (1 - p * 0.55) * 0.18;
+      e.sprite.scale.set(sz, sz, 1);
+    });
+    campVisuals.smoke.forEach((s) => {
+      const p = (s.phase + t * 0.16) % 1;
+      s.sprite.position.set(Math.sin(t * 0.9 + s.phase * 12) * 0.38 + p * 0.9, 1.4 + p * 6.8, Math.cos(t * 0.7 + s.phase * 9) * 0.25);
+      const sz = 0.75 + p * 2.6;
+      s.sprite.scale.set(sz, sz, 1);
+      s.sprite.material.opacity = (1 - p) * smoothstep(0, 0.18, p) * 0.52;
+    });
+
+    // Fluttering camp pennant flag
+    if (campVisuals.flagGeo && campVisuals.flagBase) {
+      const pos = campVisuals.flagGeo.attributes.position;
+      const base = campVisuals.flagBase;
+      for (let i = 0; i < pos.count; i++) {
+        const bx = base[i * 3];
+        const by = base[i * 3 + 1];
+        const u = clamp(bx / 1.85, 0, 1);
+        pos.setZ(i, Math.sin(t * 4.8 - bx * 2.6) * 0.20 * u);
+        pos.setY(i, by + Math.cos(t * 3.1 - bx * 1.9) * 0.04 * u);
+      }
+      pos.needsUpdate = true;
+      campVisuals.flagGeo.computeVertexNormals();
+    }
+
+    // Subtle camp clearing ring pulse
+    if (campVisuals.clearingRing) {
+      campVisuals.clearingRing.material.opacity = 0.30 + Math.sin(t * 2.4) * 0.10;
+    }
+
+    // Berry bush shimmers & proximity forage ring
+    const px = explorer.root.position.x;
+    const pz = explorer.root.position.z;
+    let canForageNow = false;
+    bushObjects.forEach((b) => {
+      if (b.foraged) {
+        b.ringMat.opacity = 0;
+        return;
+      }
+      b.shimmerSprites.forEach((s, idx) => {
+        const a = s.angle + t * 0.85;
+        s.sprite.position.set(Math.cos(a) * 0.85, s.height + Math.sin(t * 2.4 + idx) * 0.16, Math.sin(a) * 0.85);
+        s.sprite.material.opacity = 0.45 + Math.sin(t * 3.8 + idx * 1.7) * 0.35;
+      });
+      const d = Math.hypot(px - b.def.x, pz - b.def.z);
+      if (state.phase === 'playing' && d <= CONFIG.FORAGE_RADIUS) {
+        canForageNow = true;
+        b.ringMat.opacity = 0.58 + Math.sin(t * 5.0) * 0.16;
+      } else if (state.phase === 'playing' && d < 8.5) {
+        b.ringMat.opacity = (1 - smoothstep(CONFIG.FORAGE_RADIUS, 8.5, d)) * 0.32;
+      } else {
+        b.ringMat.opacity = 0;
+      }
+    });
+    dom.foragePrompt.classList.toggle('visible', state.phase === 'playing' && canForageNow);
+
+    // Volumetric sun rays gentle shimmer
+    godRays.forEach((r) => {
+      r.mesh.material.opacity = r.baseOpacity + Math.sin(t * 0.7 + r.phase) * 0.06;
+    });
+
+    // Drifting golden pollen motes
+    pollenMotes.forEach((m) => {
+      m.sprite.position.set(
+        m.bx + Math.sin(t * m.speed + m.phase) * 0.8,
+        m.by + Math.cos(t * m.speed * 0.7 + m.phase) * 0.45,
+        m.bz + Math.sin(t * m.speed * 0.5 + m.phase * 1.4) * 0.65
+      );
+    });
+
+    // Footstep dust puffs update
+    dustPool.forEach((p) => {
+      if (p.age >= p.maxAge) return;
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        p.sprite.visible = false;
+        return;
+      }
+      const f = p.age / p.maxAge;
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.y += p.vy * dt;
+      p.sprite.position.z += p.vz * dt;
+      const sc = lerp(0.28, 0.72, f);
+      p.sprite.scale.set(sc, sc, 1);
+      p.sprite.material.opacity = (1 - f) * 0.45;
+    });
+  }
+
+  function updateExplorerAndGameplay(dt, t) {
+    let moving = false;
+    if (state.phase === 'playing') {
+      // Camera-relative horizontal movement (W forward, S back, A left, D right)
+      camera.getWorldDirection(tmpVecA);
+      tmpVecA.y = 0;
+      if (tmpVecA.lengthSq() < 1e-6) tmpVecA.set(1, 0, 0);
+      tmpVecA.normalize();
+
+      // Right = forward x up
+      tmpVecB.set(-tmpVecA.z, 0, tmpVecA.x).normalize();
+
+      let inFwd = 0;
+      let inRight = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) inFwd += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inFwd -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inRight += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inRight -= 1;
+
+      const moveX = tmpVecA.x * inFwd + tmpVecB.x * inRight;
+      const moveZ = tmpVecA.z * inFwd + tmpVecB.z * inRight;
+      const mag = Math.hypot(moveX, moveZ);
+
+      if (mag > 0.001) {
+        moving = true;
+        const dirX = moveX / mag;
+        const dirZ = moveZ / mag;
+        explorer.root.position.x += dirX * CONFIG.MOVE_SPEED * dt;
+        explorer.root.position.z += dirZ * CONFIG.MOVE_SPEED * dt;
+        resolvePlayerCollisions(explorer.root.position);
+
+        const targetYaw = Math.atan2(dirX, dirZ);
+        explorer.facingYaw = lerpAngle(explorer.facingYaw, targetYaw, 1 - Math.exp(-13 * dt));
+        explorer.bodyYaw.rotation.y = explorer.facingYaw;
+      }
+
+      // Countdown timer
+      state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+      state.distanceToCamp = Math.hypot(
+        CONFIG.CAMP_POS.x - explorer.root.position.x,
+        CONFIG.CAMP_POS.z - explorer.root.position.z
+      );
+
+      // Check forest camp completion trigger (<= 4 u from (75, 0, 20))
+      if (state.distanceToCamp <= CONFIG.CAMP_RADIUS) {
+        state.foodConsumed = CONFIG.BASE_FOOD_COST;
+        state.foodRemaining = Math.max(0, state.foodRemaining - CONFIG.BASE_FOOD_COST);
+        saveFoodToStorage(state.foodRemaining);
+        state.phase = 'complete';
+        AudioFX.playComplete();
+        showEndScreen(true);
+      } else if (state.timeRemaining <= 0) {
+        state.foodConsumed = 0;
+        state.phase = 'failed';
+        AudioFX.playTimeout();
+        showEndScreen(false);
+      } else {
+        updateHUD();
+      }
+    }
+
+    // Secondary motion: walk cycle, backpack sway, breathing settle
+    explorer.blend = lerp(explorer.blend, moving ? 1 : 0, 1 - Math.exp(-11 * dt));
+    if (moving) {
+      explorer.walkPhase += dt * 10.2;
+      const half = Math.floor(explorer.walkPhase / Math.PI);
+      if (half !== explorer.lastStepHalf) {
+        explorer.lastStepHalf = half;
+        explorer.stepCount++;
+        spawnDustPuff(explorer.root.position.x, explorer.root.position.z, explorer.stepCount);
+        AudioFX.playFootstep(explorer.stepCount);
+      }
+    }
+
+    const s = Math.sin(explorer.walkPhase);
+    const c = Math.cos(explorer.walkPhase);
+    const b = explorer.blend;
+
+    explorer.leftLeg.rotation.x = s * 0.62 * b;
+    explorer.rightLeg.rotation.x = -s * 0.62 * b;
+    explorer.leftArm.rotation.x = -s * 0.52 * b;
+    explorer.rightArm.rotation.x = s * 0.34 * b; // slightly smaller swing because of walking staff
+
+    // Subtle vertical body bounce while walking + gentle breathing when idle
+    const breathe = Math.sin(t * 2.15) * 0.014 * (1 - b);
+    explorer.torsoGroup.position.y = 0.90 + Math.abs(c) * 0.055 * b + breathe;
+    explorer.torsoGroup.rotation.y = s * 0.075 * b;
+    explorer.torsoGroup.rotation.x = 0.04 * b;
+
+    // Backpack sway (secondary roll + pitch bounce) & hanging brass mug pendulum
+    explorer.backpackPivot.rotation.z = s * 0.068 * b;
+    explorer.backpackPivot.rotation.x = Math.abs(c) * 0.055 * b;
+    explorer.mugPivot.rotation.z = Math.sin(explorer.walkPhase - 0.6) * 0.22 * b + Math.sin(t * 1.6) * 0.03 * (1 - b);
+    explorer.scarfTail.rotation.x = 0.25 + 0.35 * b + Math.sin(t * 4.2 + explorer.walkPhase) * 0.14;
+    explorer.headGroup.rotation.y = -s * 0.045 * b + Math.sin(t * 0.8) * 0.05 * (1 - b);
+  }
+
+  // Initial sync & first frame render
+  updateHUD();
+  updateEnvironment(0.016, 0);
+  renderMinimap();
+  syncArenaState();
+  renderer.render(scene, camera);
+
+  let lastTimestamp = null;
+  function animate(timestamp) {
+    requestAnimationFrame(animate);
+    if (lastTimestamp === null) lastTimestamp = timestamp;
+    const rawDt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+    const dt = clamp(rawDt, 0.001, 0.05);
+    state.simTime += dt;
+
+    updateExplorerAndGameplay(dt, state.simTime);
+    updateEnvironment(dt, state.simTime);
+    updateCamera(dt);
+    if (state.phase === 'playing') {
+      renderMinimap();
+    }
+    syncArenaState();
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

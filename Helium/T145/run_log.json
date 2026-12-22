@@ -1,0 +1,201 @@
+{
+  "problem_id": "T145",
+  "dir_name": "T145_827_145_expedition_survival_3d",
+  "source_dir": "origin/T145_827_145_expedition_survival_3d",
+  "run_dir": "runs/T145_827_145_expedition_survival_3d",
+  "created_at": "2026-12-23T03:05:07+08:00",
+  "updated_at": "2026-12-23T04:01:30+08:00",
+  "total_rounds": 5,
+  "rounds": [
+    {
+      "round": 1,
+      "label": "c1",
+      "prompt_file": "c1_model_input.md",
+      "prompt_path": "origin/T145_827_145_expedition_survival_3d/prompts/c1_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp1",
+      "checkpoint_html": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp1/index.html",
+      "preview_png": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp1/cp1_preview.png",
+      "file_size_bytes": 126705,
+      "duration_seconds": 1.35,
+      "verified_at": "2026-12-23T03:14:04+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": true
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 2,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 2,
+      "label": "c2",
+      "prompt_file": "c2_model_input.md",
+      "prompt_path": "origin/T145_827_145_expedition_survival_3d/prompts/c2_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp2",
+      "checkpoint_html": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp2/index.html",
+      "preview_png": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp2/cp2_preview.png",
+      "file_size_bytes": 184966,
+      "duration_seconds": 1.51,
+      "verified_at": "2026-12-23T03:24:11+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": true
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 2,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 3,
+      "label": "c3",
+      "prompt_file": "c3_model_input.md",
+      "prompt_path": "origin/T145_827_145_expedition_survival_3d/prompts/c3_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp3",
+      "checkpoint_html": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp3/index.html",
+      "preview_png": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp3/cp3_preview.png",
+      "file_size_bytes": 231052,
+      "duration_seconds": 1.97,
+      "verified_at": "2026-12-23T03:36:19+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": true
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 2,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 4,
+      "label": "c4",
+      "prompt_file": "c4_model_input.md",
+      "prompt_path": "origin/T145_827_145_expedition_survival_3d/prompts/c4_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp4",
+      "checkpoint_html": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp4/index.html",
+      "preview_png": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp4/cp4_preview.png",
+      "file_size_bytes": 272520,
+      "duration_seconds": 1.96,
+      "verified_at": "2026-12-23T03:44:01+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": true
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 2,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 5,
+      "label": "c5",
+      "prompt_file": "c5_model_input.md",
+      "prompt_path": "origin/T145_827_145_expedition_survival_3d/prompts/c5_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp5",
+      "checkpoint_html": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp5/index.html",
+      "preview_png": "runs/T145_827_145_expedition_survival_3d/checkpoints/cp5/cp5_preview.png",
+      "file_size_bytes": 315706,
+      "duration_seconds": 1.95,
+      "verified_at": "2026-12-23T04:01:30+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": true
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 2,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    }
+  ]
+}
