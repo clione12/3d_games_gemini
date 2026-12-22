@@ -1,0 +1,201 @@
+{
+  "problem_id": "T12",
+  "dir_name": "T12_818_12_broadside_age_of_sail",
+  "source_dir": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail",
+  "run_dir": "runs/T12_818_12_broadside_age_of_sail",
+  "created_at": "2026-12-23T02:19:06+08:00",
+  "updated_at": "2026-12-23T02:49:59+08:00",
+  "total_rounds": 5,
+  "rounds": [
+    {
+      "round": 1,
+      "label": "c1",
+      "prompt_file": "c1_model_input.md",
+      "prompt_path": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail/prompts/c1_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp1",
+      "checkpoint_html": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp1/index.html",
+      "preview_png": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp1/cp1_preview.png",
+      "file_size_bytes": 140473,
+      "duration_seconds": 1.14,
+      "verified_at": "2026-12-23T02:27:04+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 2,
+      "label": "c2",
+      "prompt_file": "c2_model_input.md",
+      "prompt_path": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail/prompts/c2_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp2",
+      "checkpoint_html": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp2/index.html",
+      "preview_png": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp2/cp2_preview.png",
+      "file_size_bytes": 180681,
+      "duration_seconds": 1.06,
+      "verified_at": "2026-12-23T02:33:37+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 3,
+      "label": "c3",
+      "prompt_file": "c3_model_input.md",
+      "prompt_path": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail/prompts/c3_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp3",
+      "checkpoint_html": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp3/index.html",
+      "preview_png": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp3/cp3_preview.png",
+      "file_size_bytes": 221061,
+      "duration_seconds": 1.31,
+      "verified_at": "2026-12-23T02:39:36+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 4,
+      "label": "c4",
+      "prompt_file": "c4_model_input.md",
+      "prompt_path": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail/prompts/c4_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp4",
+      "checkpoint_html": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp4/index.html",
+      "preview_png": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp4/cp4_preview.png",
+      "file_size_bytes": 232199,
+      "duration_seconds": 1.42,
+      "verified_at": "2026-12-23T02:43:41+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 5,
+      "label": "c5",
+      "prompt_file": "c5_model_input.md",
+      "prompt_path": "跑题目录_准出65题_fable5.2待跑17题_20261222/T12_818_12_broadside_age_of_sail/prompts/c5_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp5",
+      "checkpoint_html": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp5/index.html",
+      "preview_png": "runs/T12_818_12_broadside_age_of_sail/checkpoints/cp5/cp5_preview.png",
+      "file_size_bytes": 253273,
+      "duration_seconds": 1.03,
+      "verified_at": "2026-12-23T02:49:59+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    }
+  ]
+}
