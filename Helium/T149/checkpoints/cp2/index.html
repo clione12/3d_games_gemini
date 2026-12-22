@@ -1,0 +1,2588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rope Bridge Escape 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #120d11;
+    font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    user-select: none;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 18px;
+    z-index: 20;
+    pointer-events: none;
+    color: #ffffff;
+    text-shadow:
+      -1.5px -1.5px 0 #000,
+       1.5px -1.5px 0 #000,
+      -1.5px  1.5px 0 #000,
+       1.5px  1.5px 0 #000,
+       0px    2px   6px rgba(0, 0, 0, 0.85);
+    line-height: 1.35;
+  }
+  #hud-title-mini {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    color: #ffb86c;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  #hud-timer {
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+  }
+  #hud-timer.urgent { color: #ff5b4d; }
+  #hud-objective {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffe399;
+    margin-top: 2px;
+  }
+  #hud-tension-row {
+    margin-top: 8px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  #tension-bar-wrap {
+    margin-top: 4px;
+    width: 210px;
+    height: 10px;
+    background: rgba(12, 10, 14, 0.72);
+    border: 1.5px solid rgba(255, 255, 255, 0.82);
+    border-radius: 5px;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  }
+  #tension-bar-fill {
+    width: 2%;
+    height: 100%;
+    background: linear-gradient(90deg, #4be3a4, #ffd166, #ff5e2b);
+    transition: width 0.08s linear;
+  }
+  #hud-status {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #d8e6ff;
+  }
+  .hud-info-line {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f4f6fa;
+    margin-top: 2px;
+  }
+  .hud-info-line.hidden { display: none; }
+  #hud-total-load { color: #ffd166; }
+  #hud-crate-mass { color: #e2b878; }
+
+  #push-prompt {
+    position: fixed;
+    bottom: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    pointer-events: none;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #fff6e0;
+    background: rgba(206, 98, 22, 0.92);
+    border: 2px solid #ffe4a3;
+    padding: 7px 20px;
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    text-shadow: 0 1px 4px #000;
+    display: none;
+  }
+  #push-prompt.visible { display: block; }
+
+  #hud-prompt-bottom {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    pointer-events: none;
+    color: #f4f4f6;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-shadow:
+      -1px -1px 0 #000,
+       1px -1px 0 #000,
+      -1px  1px 0 #000,
+       1px  1px 0 #000,
+       0 2px 6px rgba(0,0,0,0.85);
+    background: rgba(16, 12, 16, 0.48);
+    border: 1px solid rgba(255, 200, 140, 0.35);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+
+  #title-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 3.4vh;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(16, 8, 12, 0.50) 0%, rgba(16, 8, 12, 0.04) 36%, rgba(12, 8, 12, 0.22) 100%);
+  }
+  #title-overlay.hidden { display: none; }
+  #title-main {
+    font-size: clamp(24px, 3.1vw, 40px);
+    font-weight: 900;
+    letter-spacing: 2.2px;
+    color: #fff6e5;
+    text-transform: uppercase;
+    text-shadow:
+      -2px -2px 0 #1c0b04,
+       2px -2px 0 #1c0b04,
+      -2px  2px 0 #1c0b04,
+       2px  2px 0 #1c0b04,
+       0 6px 24px rgba(255, 88, 22, 0.7);
+    text-align: center;
+  }
+  #title-sub {
+    margin-top: 5px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    color: #ffcf8f;
+    text-shadow: 0 2px 8px #000;
+  }
+  #title-cta {
+    margin-top: 12px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: #ffffff;
+    background: rgba(212, 72, 22, 0.88);
+    border: 2px solid #ffe0b0;
+    padding: 7px 22px;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 4px #000;
+    animation: pulseCta 1.8s ease-in-out infinite;
+  }
+  @keyframes pulseCta {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  #end-overlay {
+    position: fixed;
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 35;
+    pointer-events: none;
+    text-align: center;
+    padding: 18px 34px;
+    max-width: 92vw;
+    width: max-content;
+    border-radius: 12px;
+    background: rgba(14, 10, 14, 0.86);
+    border: 2px solid #ffd166;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72);
+    display: none;
+  }
+  #end-overlay.visible { display: block; }
+  #end-overlay.lost { border-color: #ff5b4d; }
+  #end-heading {
+    font-size: clamp(22px, 2.5vw, 30px);
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 0.6px;
+    text-shadow: 0 2px 8px #000;
+    white-space: nowrap;
+  }
+  #end-detail {
+    margin-top: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffe3b0;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div id="hud-title-mini">Rope Bridge Escape 3D</div>
+  <div id="hud-timer">Time Remaining: 180s</div>
+  <div id="hud-player-mass" class="hud-info-line hidden">Player: 60 kg</div>
+  <div id="hud-crate-mass" class="hud-info-line hidden">Crate: 100 kg</div>
+  <div id="hud-total-load" class="hud-info-line hidden">Total Load: 0 kg</div>
+  <div id="hud-objective">Press ENTER to start</div>
+  <div id="hud-tension-row">Max Tension: <span id="hud-tension-val">1.0</span> N</div>
+  <div id="tension-bar-wrap"><div id="tension-bar-fill"></div></div>
+  <div id="hud-status">State: On Platform</div>
+</div>
+
+<div id="push-prompt">Press E to push</div>
+
+<div id="title-overlay">
+  <div id="title-main">ROPE BRIDGE ESCAPE 3D</div>
+  <div id="title-sub">Test the rope with the crate · Cross the bridge · Reach the rescue boat</div>
+  <div id="title-cta">Press ENTER to start</div>
+</div>
+
+<div id="end-overlay">
+  <div id="end-heading"></div>
+  <div id="end-detail"></div>
+</div>
+
+<div id="hud-prompt-bottom">W / S Move · A / D Turn · E Push Crate · ENTER Start · R Restart</div>
+
+<script src="./assets/_shared/three/build/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // =========================================================================
+  // Deterministic PRNG (No Math.random anywhere!)
+  // =========================================================================
+  function createRng(seed) {
+    let state = seed >>> 0;
+    return function () {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // Exact Physics & Level Constants (Verbatim from Specification)
+  // =========================================================================
+  const ROPE_PARTICLE_COUNT = 10;
+  const ROPE_PARTICLE_MASS = 0.1;         // kg each
+  const ROPE_REST_LENGTH = 1.0;           // u per segment (total 9 u relaxed)
+  const GRAVITY = 10.0;                   // u/s^2 downward (-Y)
+  const CONSTRAINT_ITERATIONS = 10;       // constraint projection passes per frame
+  const ROPE_DAMPING = 0.98;              // velocity *= 0.98 each frame
+  const ROPE_RADIUS = 0.05;               // continuous cylindrical rope radius
+
+  const ANCHOR_A = { x: -5, y: 10, z: 0 };
+  const ANCHOR_B = { x: 5, y: 10, z: 0 };
+
+  const PLAYER_MASS = 60.0;               // kg
+  const PLAYER_WEIGHT = PLAYER_MASS * GRAVITY; // 600 N downward
+  const PLAYER_RADIUS = 0.4;              // u (cylinder collision approximation)
+  const PLAYER_SPEED = 4.0;               // u/s
+  const PLAYER_TURN_SPEED = Math.PI / 2;  // 90 deg/s
+  const PLAYER_START = { x: -8, y: 0, z: 0 };
+
+  const CRATE_POS = { x: -6, y: 0.5, z: 0 };
+  const CRATE_SIZE = 1.0;
+  const CRATE_MASS = 100.0;               // kg
+  const CRATE_WEIGHT = CRATE_MASS * GRAVITY; // 1000 N downward
+  const CRATE_FRICTION = 0.6;             // resists sliding
+  const CRATE_PUSH_FORCE = 150.0;         // N applied along player facing direction
+  const CRATE_PUSH_ACCEL = CRATE_PUSH_FORCE / CRATE_MASS; // 1.5 u/s^2
+  const CRATE_PUSH_RANGE = 1.5;           // u
+  const CRATE_PUSH_DOT = 0.7;             // facing alignment threshold
+  const BOAT_POS = { x: 8, y: 0, z: 0 };
+  const LAVA_Y = -20;
+
+  const INITIAL_TIME = 180.0;
+  const FIXED_DT = 1.0 / 30.0;            // 30 Hz physics tick gives crisp visible sag under exact Verlet formula
+
+  // =========================================================================
+  // Walkable Surfaces & Guardrail Edges (Single Source of Truth)
+  // =========================================================================
+  // Each surface is either flat (y0 === y1) or linear slope along Z (z0 -> y0, z1 -> y1).
+  const WALK_SURFACES = [
+    // Main 20x20 stone platforms (top surface y = 0)
+    { id: "start_platform", minX: -25, maxX: -5, minZ: -10, maxZ: 10, yAtMinZ: 0, yAtMaxZ: 0 },
+    { id: "end_platform",   minX: 5,   maxX: 25, minZ: -10, maxZ: 10, yAtMinZ: 0, yAtMaxZ: 0 },
+
+    // Starting side switchback staircase: y=0 at (-8.2, -2.0) -> y=10 at (-6.1, -1.6)
+    { id: "s_flight1",      minX: -9.2, maxX: -7.2, minZ: -7.2, maxZ: -2.0, yAtMinZ: 5.0,  yAtMaxZ: 0.0 },
+    { id: "s_mid",          minX: -9.2, maxX: -5.0, minZ: -9.2, maxZ: -7.2, yAtMinZ: 5.0,  yAtMaxZ: 5.0 },
+    { id: "s_flight2",      minX: -7.2, maxX: -5.0, minZ: -7.2, maxZ: -1.6, yAtMinZ: 5.0,  yAtMaxZ: 10.0 },
+    { id: "s_upper",        minX: -7.2, maxX: -5.0, minZ: -1.6, maxZ: 1.4,  yAtMinZ: 10.0, yAtMaxZ: 10.0 },
+
+    // Ending side switchback staircase: y=10 at (5.9, 1.6) -> y=0 at (7.9, 2.2) facing rescue boat (8,0,0)
+    { id: "e_upper",        minX: 5.0, maxX: 6.8, minZ: -1.4, maxZ: 1.6, yAtMinZ: 10.0, yAtMaxZ: 10.0 },
+    { id: "e_flight2",      minX: 5.0, maxX: 6.8, minZ: 1.6,  maxZ: 7.2, yAtMinZ: 10.0, yAtMaxZ: 5.0 },
+    { id: "e_mid",          minX: 5.0, maxX: 8.8, minZ: 7.2,  maxZ: 9.2, yAtMinZ: 5.0,  yAtMaxZ: 5.0 },
+    { id: "e_flight1",      minX: 7.0, maxX: 8.8, minZ: 2.2,  maxZ: 7.2, yAtMinZ: 0.0,  yAtMaxZ: 5.0 }
+  ];
+
+  function surfaceYAt(s, z) {
+    if (s.yAtMinZ === s.yAtMaxZ) return s.yAtMinZ;
+    const t = Math.max(0, Math.min(1, (z - s.minZ) / (s.maxZ - s.minZ)));
+    return s.yAtMinZ + (s.yAtMaxZ - s.yAtMinZ) * t;
+  }
+
+  function findSupportSurface(x, z, currentY, allowStepUp) {
+    const pad = 0.06;
+    const step = allowStepUp !== undefined ? allowStepUp : 1.15;
+    let best = null;
+    let bestY = -Infinity;
+    for (let i = 0; i < WALK_SURFACES.length; i++) {
+      const s = WALK_SURFACES[i];
+      if (x >= s.minX - pad && x <= s.maxX + pad && z >= s.minZ - pad && z <= s.maxZ + pad) {
+        const sy = surfaceYAt(s, z);
+        if (sy <= currentY + step && sy > bestY) {
+          bestY = sy;
+          best = { surface: s, y: sy };
+        }
+      }
+    }
+    return best;
+  }
+
+  function clampToSafeWalkable(prevX, prevZ, nextX, nextZ, currentY) {
+    // Allow stepping off starting upper deck directly onto the rope bridge mouth
+    const nearStartMouth = nextX >= -5.2 && nextX <= -4.4 && Math.abs(nextZ) <= 0.45 && currentY >= 8.5;
+    const nearEndMouth = nextX <= 5.2 && nextX >= 4.4 && Math.abs(nextZ) <= 0.45 && currentY >= 8.5;
+    if (nearStartMouth || nearEndMouth) {
+      return { x: nextX, z: Math.max(-0.42, Math.min(0.42, nextZ)) };
+    }
+
+    // Check dynamic crate AABB collider when vertically overlapping
+    let tx = nextX;
+    let tz = nextZ;
+    if (Math.abs(currentY - (crate.y - 0.5)) < 1.25) {
+      const half = CRATE_SIZE * 0.5;
+      const minX = crate.x - half;
+      const maxX = crate.x + half;
+      const minZ = crate.z - half;
+      const maxZ = crate.z + half;
+      const closestX = Math.max(minX, Math.min(maxX, tx));
+      const closestZ = Math.max(minZ, Math.min(maxZ, tz));
+      const dx = tx - closestX;
+      const dz = tz - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
+        if (distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const push = PLAYER_RADIUS - dist;
+          tx += (dx / dist) * push;
+          tz += (dz / dist) * push;
+        } else {
+          // Inside box center — push toward closest outer side
+          const dl = Math.abs(tx - minX), dr = Math.abs(maxX - tx);
+          const dn = Math.abs(tz - minZ), ds = Math.abs(maxZ - tz);
+          const m = Math.min(dl, dr, dn, ds);
+          if (m === dl) tx = minX - PLAYER_RADIUS;
+          else if (m === dr) tx = maxX + PLAYER_RADIUS;
+          else if (m === dn) tz = minZ - PLAYER_RADIUS;
+          else tz = maxZ + PLAYER_RADIUS;
+        }
+      }
+    }
+
+    // Check if candidate stays supported without falling off a cliff or guardrail edge
+    const edgeBuf = PLAYER_RADIUS * 0.72;
+    const isElevated = currentY > 0.35;
+
+    function isValid(cx, cz) {
+      // Allow reaching into bridge entrance on upper landings
+      if (isElevated && cx >= -5.35 && cx <= -4.3 && Math.abs(cz) <= 0.48 && currentY >= 8.5) return true;
+      if (isElevated && cx <= 5.35 && cx >= 4.3 && Math.abs(cz) <= 0.48 && currentY >= 8.5) return true;
+
+      // Solid railing dividers between adjacent stair lanes (cannot clip sideways across flights)
+      if (isElevated) {
+        if (cz > -7.15 && cz < -1.9 && ((prevX <= -7.2 && cx > -7.2) || (prevX >= -7.2 && cx < -7.2))) return false;
+        if (cz > 2.15 && cz < 7.15 && ((prevX <= 6.9 && cx > 6.9) || (prevX >= 6.9 && cx < 6.9))) return false;
+      }
+
+      // Check walkable surfaces with small positive overlap (zero dead-zone gaps at seams!)
+      const seamPad = 0.05;
+      for (let i = 0; i < WALK_SURFACES.length; i++) {
+        const s = WALK_SURFACES[i];
+        // Ignore ground platform when elevated on stairs to keep player inside stair railings
+        if (isElevated && (s.id === "start_platform" || s.id === "end_platform")) continue;
+        // Enforce slightly tighter outer boundary on cliff edges of platforms
+        const padX0 = s.id === "end_platform" ? -edgeBuf : (s.id === "start_platform" ? -edgeBuf : seamPad);
+        const padX1 = s.id === "start_platform" ? -edgeBuf : (s.id === "end_platform" ? -edgeBuf : seamPad);
+        const padZ0 = (s.id === "start_platform" || s.id === "end_platform") ? -edgeBuf : seamPad;
+        const padZ1 = (s.id === "start_platform" || s.id === "end_platform") ? -edgeBuf : seamPad;
+
+        if (cx >= s.minX - padX0 && cx <= s.maxX + padX1 && cz >= s.minZ - padZ0 && cz <= s.maxZ + padZ1) {
+          const sy = surfaceYAt(s, cz);
+          if (Math.abs(sy - currentY) <= 1.25) return true;
+        }
+      }
+      // On ground level allow entering stairs right at entrance mouth
+      if (!isElevated) {
+        const mainP = (cx <= -5 - edgeBuf && cx >= -25 + edgeBuf && cz >= -10 + edgeBuf && cz <= 10 - edgeBuf)
+                   || (cx >= 5 + edgeBuf && cx <= 25 - edgeBuf && cz >= -10 + edgeBuf && cz <= 10 - edgeBuf);
+        if (mainP) {
+          // Keep player from walking straight into the elevated side/back of flight1
+          if (cx >= -9.2 && cx <= -7.2 && cz <= -2.15 && cz >= -7.3) {
+            const sy = surfaceYAt(WALK_SURFACES[2], cz);
+            if (sy > currentY + 1.05) return false;
+          }
+          if (cx >= 7.0 && cx <= 8.8 && cz >= 2.35 && cz <= 7.3) {
+            const sy = surfaceYAt(WALK_SURFACES[9], cz);
+            if (sy > currentY + 1.05) return false;
+          }
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Also block crossing directly under the solid sides of the low landing pillars or boat hull
+    if (currentY < 1.5) {
+      const boatMinX = BOAT_POS.x - 0.75, boatMaxX = BOAT_POS.x + 0.75;
+      const boatMinZ = BOAT_POS.z - 1.65, boatMaxZ = BOAT_POS.z + 1.65;
+      if (tx > boatMinX - PLAYER_RADIUS && tx < boatMaxX + PLAYER_RADIUS &&
+          tz > boatMinZ - PLAYER_RADIUS && tz < boatMaxZ + PLAYER_RADIUS) {
+        return { x: prevX, z: prevZ };
+      }
+    }
+
+    if (isValid(tx, tz)) return { x: tx, z: tz };
+    if (isValid(tx, prevZ)) return { x: tx, z: prevZ };
+    if (isValid(prevX, tz)) return { x: prevX, z: prevZ };
+    return { x: prevX, z: prevZ };
+  }
+
+  // =========================================================================
+  // Three.js Renderer, Scene & Camera
+  // =========================================================================
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.32;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x281720);
+  scene.fog = new THREE.FogExp2(0x3a1816, 0.0115);
+
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 320);
+
+  // =========================================================================
+  // Procedural Texture Generators (Deterministic)
+  // =========================================================================
+  function makeCanvas(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function createStoneTexture(seed) {
+    const rng = createRng(seed);
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#484245";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Ashlar basalt blocks
+    const rows = 8;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const cols = 4;
+      const cw = 512 / cols;
+      const offset = (r % 2) * (cw * 0.5);
+      for (let col = -1; col <= cols; col++) {
+        const bx = col * cw + offset;
+        const by = r * rh;
+        const shade = 62 + Math.floor(rng() * 34);
+        const warm = Math.floor(rng() * 14);
+        ctx.fillStyle = `rgb(${shade + warm}, ${shade + 2}, ${shade + 6})`;
+        ctx.fillRect(bx + 2, by + 2, cw - 4, rh - 4);
+        // Subtle bevel highlight
+        ctx.fillStyle = `rgba(255,220,190,${0.05 + rng() * 0.05})`;
+        ctx.fillRect(bx + 3, by + 3, cw - 6, 4);
+        // Dark mortar recess
+        ctx.strokeStyle = "#201b1e";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx + 1.5, by + 1.5, cw - 3, rh - 3);
+      }
+    }
+    // Speckles and volcanic cracks
+    for (let i = 0; i < 1600; i++) {
+      const x = rng() * 512, y = rng() * 512;
+      const s = 1 + rng() * 3;
+      const v = rng() > 0.5 ? 255 : 10;
+      ctx.fillStyle = `rgba(${v},${v - 5},${v - 8},${0.04 + rng() * 0.07})`;
+      ctx.fillRect(x, y, s, s);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    tex.encoding = THREE.sRGBEncoding || THREE.LinearEncoding;
+    return tex;
+  }
+
+  function createWoodTexture(seed, baseHex, repeatX, repeatY) {
+    const rng = createRng(seed);
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = baseHex || "#6b4328";
+    ctx.fillRect(0, 0, 256, 256);
+
+    const planks = 6;
+    const ph = 256 / planks;
+    for (let p = 0; p < planks; p++) {
+      const y0 = p * ph;
+      const delta = (rng() - 0.5) * 28;
+      const r = Math.min(255, Math.max(20, 118 + delta));
+      const g = Math.min(255, Math.max(15, 74 + delta * 0.65));
+      const b = Math.min(255, Math.max(10, 42 + delta * 0.45));
+      ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+      ctx.fillRect(0, y0 + 1, 256, ph - 2);
+
+      // Wood grain streaks
+      for (let i = 0; i < 22; i++) {
+        ctx.strokeStyle = `rgba(35,18,8,${0.12 + rng() * 0.16})`;
+        ctx.lineWidth = 1 + rng() * 1.4;
+        ctx.beginPath();
+        const gy = y0 + 3 + rng() * (ph - 6);
+        ctx.moveTo(0, gy);
+        ctx.bezierCurveTo(85, gy + (rng() - 0.5) * 6, 170, gy + (rng() - 0.5) * 6, 256, gy);
+        ctx.stroke();
+      }
+      // Seam & nail heads
+      ctx.fillStyle = "#24140a";
+      ctx.fillRect(0, y0, 256, 2);
+      ctx.fillStyle = "#2a2523";
+      ctx.beginPath();
+      ctx.arc(10, y0 + ph * 0.3, 2.2, 0, Math.PI * 2);
+      ctx.arc(10, y0 + ph * 0.72, 2.2, 0, Math.PI * 2);
+      ctx.arc(246, y0 + ph * 0.3, 2.2, 0, Math.PI * 2);
+      ctx.arc(246, y0 + ph * 0.72, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX || 1, repeatY || 1);
+    return tex;
+  }
+
+  function createRopeTexture() {
+    const c = makeCanvas(256, 128);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#8a6234";
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Diagonal braided hemp strands
+    for (let x = -128; x < 384; x += 24) {
+      const grad = ctx.createLinearGradient(x, 0, x + 22, 22);
+      grad.addColorStop(0, "#4f3217");
+      grad.addColorStop(0.45, "#cfa060");
+      grad.addColorStop(0.75, "#e8c083");
+      grad.addColorStop(1, "#4f3217");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(x, -10);
+      ctx.lineTo(x + 148, 138);
+      ctx.stroke();
+    }
+    // Cross-twist dark crease highlights for unmistakable braided look
+    ctx.strokeStyle = "rgba(48,28,12,0.45)";
+    ctx.lineWidth = 3;
+    for (let x = -128; x < 384; x += 12) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x - 52, 128);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 2);
+    return tex;
+  }
+
+  function createCrateTexture() {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#9b6b37";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#8d5f2f" : "#a5733c";
+      ctx.fillRect(0, i * 42.6, 256, 40);
+    }
+    // Outer frame & diagonal brace
+    ctx.strokeStyle = "#613d1b";
+    ctx.lineWidth = 28;
+    ctx.strokeRect(14, 14, 228, 228);
+    ctx.beginPath();
+    ctx.moveTo(22, 22);
+    ctx.lineTo(234, 234);
+    ctx.stroke();
+    ctx.strokeStyle = "#c98b49";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(28, 28, 200, 200);
+    // Corner iron plates
+    ctx.fillStyle = "#3a3a40";
+    [[0,0],[228,0],[0,228],[228,228]].forEach(([x,y]) => ctx.fillRect(x, y, 28, 28));
+    // Stencil mark
+    ctx.fillStyle = "#f2c14e";
+    ctx.font = "bold 26px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SUPPLIES", 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function createLavaTexture() {
+    const rng = createRng(918273);
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#3b0c04";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Tile-seamless radial wrapping so zero grid lines appear across the lava sea
+    function drawWrappedBlob(cx, cy, drawFn) {
+      for (let ox = -512; ox <= 512; ox += 512) {
+        for (let oy = -512; oy <= 512; oy += 512) {
+          drawFn(cx + ox, cy + oy);
+        }
+      }
+    }
+
+    // Bright molten rivers
+    for (let i = 0; i < 64; i++) {
+      const cx = rng() * 512, cy = rng() * 512;
+      const rad = 28 + rng() * 84;
+      drawWrappedBlob(cx, cy, (bx, by) => {
+        if (bx + rad < 0 || bx - rad > 512 || by + rad < 0 || by - rad > 512) return;
+        const g = ctx.createRadialGradient(bx, by, 4, bx, by, rad);
+        g.addColorStop(0, "rgba(255, 240, 120, 0.92)");
+        g.addColorStop(0.35, "rgba(255, 118, 18, 0.85)");
+        g.addColorStop(0.7, "rgba(180, 32, 6, 0.52)");
+        g.addColorStop(1, "rgba(50, 8, 2, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    // Cooling basalt crust islands
+    for (let i = 0; i < 40; i++) {
+      const cx = rng() * 512, cy = rng() * 512;
+      const rx = 18 + rng() * 44, ry = 14 + rng() * 34;
+      const ang = rng() * Math.PI;
+      const alpha = 0.72 + rng() * 0.24;
+      drawWrappedBlob(cx, cy, (bx, by) => {
+        if (bx + 60 < 0 || bx - 60 > 512 || by + 60 < 0 || by - 60 > 512) return;
+        ctx.fillStyle = `rgba(38, 14, 12, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx, ry, ang, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(12, 12);
+    return tex;
+  }
+
+  function createSignTexture(line1, line2, accent) {
+    const c = makeCanvas(512, 256);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#2b2523";
+    ctx.fillRect(0, 0, 512, 256);
+    // Hazard border stripes
+    ctx.strokeStyle = accent || "#f5b027";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(12, 12, 488, 232);
+    ctx.fillStyle = accent || "#f5b027";
+    ctx.fillRect(28, 28, 456, 48);
+    ctx.fillStyle = "#16110d";
+    ctx.font = "900 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(line1, 256, 54);
+    ctx.fillStyle = "#fff6e5";
+    ctx.font = "800 42px sans-serif";
+    ctx.fillText(line2, 256, 154);
+    return new THREE.CanvasTexture(c);
+  }
+
+  const stoneTex = createStoneTexture(101);
+  const pillarStoneTex = createStoneTexture(109);
+  pillarStoneTex.repeat.set(0.6, 3.2);
+  const woodTex = createWoodTexture(202, "#7d4f2b", 1, 2);
+  const plankFloorTex = createWoodTexture(303, "#875731", 2, 2);
+  const ropeTex = createRopeTexture();
+  const crateTex = createCrateTexture();
+  const lavaTex = createLavaTexture();
+
+  // Shared materials
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stoneTex,
+    roughness: 0.88,
+    metalness: 0.06
+  });
+  const pillarMat = new THREE.MeshStandardMaterial({
+    map: pillarStoneTex,
+    color: 0xe6d6d0,
+    roughness: 0.82,
+    metalness: 0.08
+  });
+  const cliffMat = new THREE.MeshStandardMaterial({
+    color: 0x362b2c,
+    roughness: 0.96,
+    metalness: 0.04,
+    flatShading: true
+  });
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    roughness: 0.85,
+    metalness: 0.06
+  });
+  const deckWoodMat = new THREE.MeshStandardMaterial({
+    map: plankFloorTex,
+    roughness: 0.82,
+    metalness: 0.06
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x3c4048,
+    roughness: 0.45,
+    metalness: 0.8
+  });
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x5c4f50,
+    roughness: 0.9,
+    metalness: 0.05,
+    flatShading: true
+  });
+  const beaconGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd166,
+    emissive: 0xff8c1a,
+    emissiveIntensity: 2.2,
+    roughness: 0.25
+  });
+
+  // =========================================================================
+  // Sky Dome, Lighting & Volcanic Atmosphere
+  // =========================================================================
+  const skyGeo = new THREE.SphereGeometry(240, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(0x131320) },
+      midColor: { value: new THREE.Color(0x3a1c24) },
+      horizonColor: { value: new THREE.Color(0xc44214) }
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 horizonColor;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = normalize(vWorldPos).y;
+        vec3 col = mix(horizonColor, midColor, smoothstep(-0.08, 0.24, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Cool volcanic twilight sky + warm lava underglow
+  const hemiLight = new THREE.HemisphereLight(0x9ab0d8, 0xd44612, 1.05);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xffd5a6, 1.65);
+  keyLight.position.set(-22, 34, 20);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 2048;
+  keyLight.shadow.mapSize.height = 2048;
+  keyLight.shadow.camera.near = 5;
+  keyLight.shadow.camera.far = 110;
+  keyLight.shadow.camera.left = -28;
+  keyLight.shadow.camera.right = 28;
+  keyLight.shadow.camera.top = 26;
+  keyLight.shadow.camera.bottom = -20;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  // Warm rim light from volcano horizon
+  const rimLight = new THREE.DirectionalLight(0xff7d3a, 0.95);
+  rimLight.position.set(28, 16, -26);
+  scene.add(rimLight);
+
+  // Lava chasm underglow light
+  const lavaLight = new THREE.PointLight(0xff5208, 6.0, 80, 1.1);
+  lavaLight.position.set(0, -10, 0);
+  scene.add(lavaLight);
+
+  // Start stair portal & crate fill light
+  const startTorchLight = new THREE.PointLight(0xffb24d, 3.0, 22, 1.4);
+  startTorchLight.position.set(-8.2, 2.8, -1.6);
+  scene.add(startTorchLight);
+
+  // Bridge upper portal lights
+  const anchorLightA = new THREE.PointLight(0xffbe66, 2.6, 18, 1.4);
+  anchorLightA.position.set(-5.0, 11.4, 0.4);
+  scene.add(anchorLightA);
+
+  const anchorLightB = new THREE.PointLight(0xffbe66, 2.6, 18, 1.4);
+  anchorLightB.position.set(5.0, 11.4, 0.4);
+  scene.add(anchorLightB);
+
+  // Rescue boat cyan-white beacon contrast light
+  const boatLight = new THREE.PointLight(0x55ffe0, 3.2, 24, 1.4);
+  boatLight.position.set(BOAT_POS.x, 3.0, BOAT_POS.z);
+  scene.add(boatLight);
+
+  // =========================================================================
+  // Lava Floor & Distant Volcanic Mountain Silhouettes
+  // =========================================================================
+  const lavaMat = new THREE.MeshBasicMaterial({ map: lavaTex });
+  const lavaPlane = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), lavaMat);
+  lavaPlane.rotation.x = -Math.PI / 2;
+  lavaPlane.position.y = LAVA_Y;
+  scene.add(lavaPlane);
+
+  // Lava glow planes lining chasm edges lightly for dramatic bloom feel
+  const volcanoGroup = new THREE.Group();
+  const volcanoMat = new THREE.MeshStandardMaterial({
+    color: 0x261a1c,
+    roughness: 1.0,
+    metalness: 0.0,
+    flatShading: true
+  });
+  const volcanoDefs = [
+    { x: 46, z: -48, r: 28, h: 48, erupt: true },
+    { x: 18, z: -68, r: 34, h: 40, erupt: false },
+    { x: -34, z: -62, r: 30, h: 42, erupt: false },
+    { x: 64, z: 18, r: 32, h: 38, erupt: false },
+    { x: -58, z: 26, r: 30, h: 34, erupt: false },
+    { x: 48, z: 54, r: 26, h: 32, erupt: false }
+  ];
+  const volcanoRng = createRng(5544);
+  volcanoDefs.forEach(def => {
+    const geo = new THREE.ConeGeometry(def.r, def.h, 11, 3, true);
+    const posAttr = geo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const y = posAttr.getY(i);
+      const frac = 1 - (y + def.h * 0.5) / def.h;
+      if (frac > 0.05) {
+        const s = 0.85 + volcanoRng() * 0.32;
+        posAttr.setX(i, posAttr.getX(i) * s);
+        posAttr.setZ(i, posAttr.getZ(i) * s);
+      }
+      if (y > def.h * 0.42) {
+        posAttr.setY(i, def.h * 0.36);
+        posAttr.setX(i, posAttr.getX(i) * 4.5);
+        posAttr.setZ(i, posAttr.getZ(i) * 4.5);
+      }
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, volcanoMat);
+    m.position.set(def.x, LAVA_Y + def.h * 0.48, def.z);
+    volcanoGroup.add(m);
+
+    if (def.erupt) {
+      // Glowing molten caldera rim inside main erupting peak
+      const crater = new THREE.Mesh(
+        new THREE.CircleGeometry(def.r * 0.24, 16),
+        new THREE.MeshBasicMaterial({ color: 0xff5500 })
+      );
+      crater.rotation.x = -Math.PI / 2;
+      crater.position.set(def.x, LAVA_Y + def.h * 0.83, def.z);
+      volcanoGroup.add(crater);
+
+      const plume = new THREE.PointLight(0xff4200, 3.0, 90);
+      plume.position.set(def.x, LAVA_Y + def.h * 0.96, def.z);
+      volcanoGroup.add(plume);
+    }
+  });
+  scene.add(volcanoGroup);
+
+  // =========================================================================
+  // Platforms (20x20 u each, chasm 10 u wide from x=-5 to x=5)
+  // =========================================================================
+  function buildPlatform(centerX, seed) {
+    const group = new THREE.Group();
+    const rng = createRng(seed);
+
+    // Upper stone slab (top surface strictly at y = 0)
+    const slabH = 2.0;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(20, slabH, 20), stoneMat);
+    slab.position.set(centerX, -slabH * 0.5, 0);
+    slab.receiveShadow = true;
+    slab.castShadow = true;
+    group.add(slab);
+
+    // Edge stone trim strips along the chasm lip (flush at y = 0)
+    const lipX = centerX < 0 ? -5.2 : 5.2;
+    const lip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.45, 20),
+      new THREE.MeshStandardMaterial({ color: 0x5c5354, roughness: 0.85, metalness: 0.08 })
+    );
+    lip.position.set(lipX, -0.225, 0);
+    lip.receiveShadow = true;
+    group.add(lip);
+
+    // Tapered basalt rock cliff dropping from y = -2 down to lava at y = -20
+    const cliffH = 18;
+    const cliffGeo = new THREE.CylinderGeometry(12.8, 15.6, cliffH, 12, 3);
+    cliffGeo.rotateY(Math.PI / 12);
+    const pa = cliffGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const vx = pa.getX(i);
+      const vz = pa.getZ(i);
+      // Flatten chasm-facing cliff face cleanly so chasm stays open
+      const mag = Math.max(Math.abs(vx), Math.abs(vz));
+      const scale = mag > 0 ? 0.92 + rng() * 0.16 : 1;
+      let nx = vx * scale;
+      let nz = vz * scale;
+      // Clamp cliff inside platform X edge so chasm gap looks sheer and dramatic
+      if (centerX < 0 && nx > 9.4) nx = 9.4;
+      if (centerX > 0 && nx < -9.4) nx = -9.4;
+      pa.setX(i, nx);
+      pa.setZ(i, nz);
+    }
+    cliffGeo.computeVertexNormals();
+    const cliff = new THREE.Mesh(cliffGeo, cliffMat);
+    cliff.position.set(centerX, -slabH - cliffH * 0.5, 0);
+    cliff.receiveShadow = true;
+    group.add(cliff);
+
+    return group;
+  }
+
+  scene.add(buildPlatform(-15, 701));
+  scene.add(buildPlatform(15, 702));
+
+  // Painted directional path guide chevrons from spawn (-8, 0, 0) into start stair entrance
+  function addFloorChevron(x, z, rotY) {
+    const c = makeCanvas(128, 128);
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.strokeStyle = "#ffb830";
+    ctx.lineWidth = 20;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(22, 82);
+    ctx.lineTo(64, 34);
+    ctx.lineTo(106, 82);
+    ctx.stroke();
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.1, 1.1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.92 })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = rotY;
+    m.position.set(x, 0.015, z);
+    scene.add(m);
+  }
+  addFloorChevron(-8.2, -1.0, 0);
+  addFloorChevron(-8.2, -1.9, 0);
+  addFloorChevron(7.9, 1.35, Math.PI);
+
+  // =========================================================================
+  // Bridge Towers, Switchback Staircases & Guardrails
+  // =========================================================================
+  const structureGroup = new THREE.Group();
+
+  function addBox(minX, maxX, minY, maxY, minZ, maxZ, mat, cast = true) {
+    const w = maxX - minX, h = maxY - minY, d = maxZ - minZ;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    structureGroup.add(m);
+    return m;
+  }
+
+  function addRampMesh(s, mat) {
+    // Build a clean wedge/prism whose bottom stays >= 0 and top sits strictly at surfaceYAt(s, z)
+    const thickness = 0.28;
+    const y0 = s.yAtMinZ, y1 = s.yAtMaxZ;
+    const bot0 = Math.max(0, y0 - thickness);
+    const bot1 = Math.max(0, y1 - thickness);
+
+    const shape = new THREE.Shape();
+    // Shape in (z, y) plane; extruded along X from minX to maxX
+    shape.moveTo(s.minZ, bot0);
+    shape.lineTo(s.maxZ, bot1);
+    shape.lineTo(s.maxZ, y1);
+    shape.lineTo(s.minZ, y0);
+    shape.closePath();
+
+    const width = s.maxX - s.minX;
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+    // Rotate so ExtrudeGeometry's X (=shape X=z) -> world Z, Y -> Y, Z (depth) -> world X
+    geo.rotateY(-Math.PI / 2);
+    // After rotateY(-PI/2): local (x, y, z) -> (-z, y, x) -> map depth to [minX, maxX]
+    geo.translate(s.maxX, 0, 0);
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    structureGroup.add(mesh);
+
+    // Visual stair treads along the ramp (flush on top surface)
+    const steps = 12;
+    const dz = (s.maxZ - s.minZ) / steps;
+    const dy = (y1 - y0) / steps;
+    for (let i = 0; i < steps; i++) {
+      const cz = s.minZ + (i + 0.5) * dz;
+      const cy = y0 + (i + 0.5) * dy;
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.07, Math.abs(dz) * 0.72), deckWoodMat);
+      tread.position.set((s.minX + s.maxX) * 0.5, cy + 0.015, cz);
+      tread.receiveShadow = true;
+      tread.castShadow = true;
+      structureGroup.add(tread);
+    }
+  }
+
+  function addRailingSegment(x0, y0, z0, x1, y1, z1) {
+    const postH = 0.85;
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const posts = Math.max(2, Math.round(len / 2.2) + 1);
+    for (let i = 0; i < posts; i++) {
+      const t = i / (posts - 1);
+      const px = x0 + (x1 - x0) * t;
+      const py = y0 + (y1 - y0) * t;
+      const pz = z0 + (z1 - z0) * t;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, postH, 0.14), woodMat);
+      post.position.set(px, py + postH * 0.5, pz);
+      post.castShadow = true;
+      structureGroup.add(post);
+    }
+    // Top and mid rail bars
+    const pA = new THREE.Vector3(x0, y0 + postH - 0.08, z0);
+    const pB = new THREE.Vector3(x1, y1 + postH - 0.08, z1);
+    const mid = pA.clone().add(pB).multiplyScalar(0.5);
+    const dist = pA.distanceTo(pB);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, dist), woodMat);
+    rail.position.copy(mid);
+    rail.lookAt(pB);
+    rail.castShadow = true;
+    structureGroup.add(rail);
+
+    const pA2 = pA.clone(); pA2.y -= 0.34;
+    const pB2 = pB.clone(); pB2.y -= 0.34;
+    const rail2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, dist), woodMat);
+    rail2.position.copy(pA2.clone().add(pB2).multiplyScalar(0.5));
+    rail2.lookAt(pB2);
+    structureGroup.add(rail2);
+  }
+
+  function addLanternPost(x, y, z) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.0, 8), ironMat);
+    pole.position.set(x, y + 1.0, z);
+    pole.castShadow = true;
+    structureGroup.add(pole);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.2, 6), ironMat);
+    cap.position.set(x, y + 2.15, z);
+    structureGroup.add(cap);
+
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), beaconGlowMat);
+    bulb.position.set(x, y + 1.92, z);
+    structureGroup.add(bulb);
+  }
+
+  // Rope anchor point glowing orange collars for visual clarity against sky
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xffd07a,
+    emissive: 0xff7b1a,
+    emissiveIntensity: 0.8,
+    roughness: 0.35,
+    metalness: 0.65
+  });
+  function addAnchorBollard(anchor) {
+    const side = anchor.x < 0 ? -1 : 1;
+    // Heavy forged iron shackle bracket centered cleanly at anchor point
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.42), ironMat);
+    base.position.set(anchor.x + side * 0.22, anchor.y - 0.08, anchor.z);
+    base.castShadow = true;
+    structureGroup.add(base);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.036, 10, 18), collarMat);
+    ring.position.set(anchor.x, anchor.y, anchor.z);
+    ring.rotation.y = Math.PI / 2;
+    structureGroup.add(ring);
+
+    const winch = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 12), woodMat);
+    winch.rotation.x = Math.PI / 2;
+    winch.position.set(anchor.x + side * 0.36, anchor.y + 0.16, anchor.z);
+    structureGroup.add(winch);
+  }
+
+  function addBrace(x0, y0, z0, x1, y1, z1, thickness) {
+    const a = new THREE.Vector3(x0, y0, z0);
+    const b = new THREE.Vector3(x1, y1, z1);
+    const len = a.distanceTo(b);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(thickness, thickness, len), woodMat);
+    beam.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    beam.lookAt(b);
+    beam.castShadow = true;
+    structureGroup.add(beam);
+  }
+
+  // --- STARTING SIDE TOWER & STAIRS ---
+  // Flat decks (top strictly matches WALK_SURFACES)
+  addBox(-9.2, -5.0, 4.72, 5.0, -9.2, -7.2, deckWoodMat); // s_mid
+  addBox(-7.2, -5.0, 9.72, 10.0, -1.6, 1.4, deckWoodMat); // s_upper
+  // Ramps
+  addRampMesh(WALK_SURFACES[2], woodMat); // s_flight1
+  addRampMesh(WALK_SURFACES[4], woodMat); // s_flight2
+
+  // Basalt/stone support columns flush from y=0 to deck bottom
+  addBox(-9.15, -8.55, 0, 4.72, -9.15, -8.55, pillarMat);
+  addBox(-5.65, -5.05, 0, 4.72, -9.15, -8.55, pillarMat);
+  addBox(-9.15, -8.55, 0, 4.72, -7.85, -7.25, pillarMat);
+  addBox(-5.65, -5.05, 0, 4.72, -7.85, -7.25, pillarMat);
+  // Start upper tower flanking piers at chasm lip (cantilevered with timber knee-braces so central archway stays wide open!)
+  addBox(-5.75, -5.0, 0, 11.8, 1.25, 1.98, pillarMat);   // South (+Z) full pylon
+  addBox(-5.75, -5.0, 0, 9.72, -1.68, -1.12, pillarMat); // North (-Z) under-pier
+  addBrace(-5.4, 7.6, 1.5, -7.05, 9.74, 1.15, 0.24);
+  addBrace(-5.4, 7.6, -1.35, -7.05, 9.74, -1.25, 0.24);
+  // Slim flanking stone gatepost on north lip of upper deck (outside bridge mouth)
+  addBox(-5.45, -5.0, 10.0, 11.6, -1.58, -1.15, pillarMat);
+
+  // Decorative amber lanterns framing the climb & bridge anchor A
+  addLanternPost(-9.05, 0, -2.05);
+  addLanternPost(-7.35, 0, -2.05);
+  addLanternPost(-9.0, 5.0, -8.9);
+  addLanternPost(-5.25, 11.6, -1.36);
+  addLanternPost(-5.38, 11.8, 1.62);
+  addAnchorBollard(ANCHOR_A);
+
+  // Guardrails (leaving entrance, transitions, and bridge mouth completely open)
+  addRailingSegment(-9.15, 0, -2.05, -9.15, 5.0, -7.2);
+  addRailingSegment(-7.25, 0, -2.05, -7.25, 5.0, -7.2);
+  addRailingSegment(-9.15, 5.0, -7.2, -9.15, 5.0, -9.12);
+  addRailingSegment(-9.15, 5.0, -9.12, -5.08, 5.0, -9.12);
+  addRailingSegment(-5.08, 5.0, -9.12, -5.08, 10.0, -1.6);
+  addRailingSegment(-7.15, 5.0, -7.2, -7.15, 10.0, -1.6);
+  addRailingSegment(-7.15, 10.0, -1.6, -7.15, 10.0, 1.32);
+  addRailingSegment(-7.15, 10.0, 1.32, -5.08, 10.0, 1.32);
+  addRailingSegment(-5.08, 10.0, 1.32, -5.08, 10.0, 0.56);
+  addRailingSegment(-5.08, 10.0, -1.55, -5.08, 10.0, -0.56);
+
+  // --- ENDING SIDE TOWER & STAIRS ---
+  addBox(5.0, 6.8, 9.72, 10.0, -1.4, 1.6, deckWoodMat); // e_upper
+  addBox(5.0, 8.8, 4.72, 5.0, 7.2, 9.2, deckWoodMat);   // e_mid
+  addRampMesh(WALK_SURFACES[7], woodMat); // e_flight2
+  addRampMesh(WALK_SURFACES[9], woodMat); // e_flight1
+
+  // Support piers flush on y=0
+  addBox(5.05, 5.65, 0, 4.72, 8.55, 9.15, pillarMat);
+  addBox(8.15, 8.75, 0, 4.72, 8.55, 9.15, pillarMat);
+  addBox(5.05, 5.65, 0, 4.72, 7.25, 7.85, pillarMat);
+  addBox(8.15, 8.75, 0, 4.72, 7.25, 7.85, pillarMat);
+  // Ending upper tower piers (cantilevered with braces for wide unobstructed view!)
+  addBox(5.0, 5.75, 0, 11.8, -1.98, -1.25, pillarMat);  // North (-Z) full pylon
+  addBox(5.0, 5.75, 0, 9.72, 1.12, 1.68, pillarMat);     // South (+Z) under-pier
+  addBrace(5.4, 7.6, -1.5, 6.65, 9.74, -1.15, 0.24);
+  addBrace(5.4, 7.6, 1.35, 6.65, 9.74, 1.25, 0.24);
+  addBox(5.0, 5.45, 10.0, 11.6, 1.15, 1.58, pillarMat);
+
+  addLanternPost(5.38, 11.8, -1.52);
+  addLanternPost(5.25, 11.6, 1.36);
+  addLanternPost(8.6, 5.0, 8.9);
+  addLanternPost(7.15, 0, 2.25);
+  addLanternPost(8.65, 0, 2.25);
+  addAnchorBollard(ANCHOR_B);
+
+  addRailingSegment(5.08, 10.0, -1.32, 6.72, 10.0, -1.32);
+  addRailingSegment(6.72, 10.0, -1.32, 6.72, 10.0, 1.6);
+  addRailingSegment(5.08, 10.0, 1.6, 5.08, 5.0, 7.2);
+  addRailingSegment(6.72, 10.0, 1.6, 6.72, 5.0, 7.2);
+  addRailingSegment(5.08, 5.0, 7.2, 5.08, 5.0, 9.12);
+  addRailingSegment(5.08, 5.0, 9.12, 8.72, 5.0, 9.12);
+  addRailingSegment(8.72, 5.0, 9.12, 8.72, 5.0, 7.2);
+  addRailingSegment(7.05, 5.0, 7.2, 7.05, 0.0, 2.25);
+  addRailingSegment(8.72, 5.0, 7.2, 8.72, 0.0, 2.25);
+  addRailingSegment(5.08, 10.0, -1.32, 5.08, 10.0, -0.56);
+  addRailingSegment(5.08, 10.0, 1.55, 5.08, 10.0, 0.56);
+
+  scene.add(structureGroup);
+
+  // =========================================================================
+  // Pushable Wooden Supply Crate at (-6, 0.5, 0) — 1.0 x 1.0 x 1.0 u, 100 kg
+  // Multi-part construction: recessed plank core + raised timber edge framing + iron corners
+  // =========================================================================
+  const crateGroup = new THREE.Group();
+  const crateCore = new THREE.Mesh(
+    new THREE.BoxGeometry(0.94, 0.94, 0.94),
+    new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.84, metalness: 0.1 })
+  );
+  crateCore.castShadow = true;
+  crateCore.receiveShadow = true;
+  crateGroup.add(crateCore);
+
+  const battenMat = new THREE.MeshStandardMaterial({ color: 0x5c3818, roughness: 0.86, metalness: 0.06 });
+  // 12 outer frame battens flush strictly to +/-0.50 bounding box
+  const edgeLen = 1.0;
+  const edgeT = 0.075;
+  [-0.4625, 0.4625].forEach(a => {
+    [-0.4625, 0.4625].forEach(b => {
+      const bx = new THREE.Mesh(new THREE.BoxGeometry(edgeLen, edgeT, edgeT), battenMat);
+      bx.position.set(0, a, b);
+      bx.castShadow = true;
+      crateGroup.add(bx);
+
+      const by = new THREE.Mesh(new THREE.BoxGeometry(edgeT, edgeLen, edgeT), battenMat);
+      by.position.set(a, 0, b);
+      by.castShadow = true;
+      crateGroup.add(by);
+
+      const bz = new THREE.Mesh(new THREE.BoxGeometry(edgeT, edgeT, edgeLen), battenMat);
+      bz.position.set(a, b, 0);
+      bz.castShadow = true;
+      crateGroup.add(bz);
+    });
+  });
+  // Corner iron brackets
+  [-0.46, 0.46].forEach(cx => {
+    [-0.46, 0.46].forEach(cy => {
+      [-0.46, 0.46].forEach(cz => {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.082, 0.082), ironMat);
+        cap.position.set(cx, cy, cz);
+        crateGroup.add(cap);
+      });
+    });
+  });
+  // Subtle mass badge disc on top face for unmistakable read
+  crateGroup.position.set(CRATE_POS.x, CRATE_POS.y, CRATE_POS.z);
+  scene.add(crateGroup);
+
+  // Brief deterministic push dust puff pool (purely visual feedback on E push)
+  const dustPuffs = [];
+  const dustGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+  const dustMat = new THREE.MeshBasicMaterial({ color: 0xd9b382, transparent: true, opacity: 0.72 });
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(dustGeo, dustMat.clone());
+    m.visible = false;
+    scene.add(m);
+    dustPuffs.push({ mesh: m, life: 0, vx: 0, vy: 0, vz: 0 });
+  }
+  let dustCursor = 0;
+  function spawnPushDust(x, y, z, dirX, dirZ) {
+    for (let k = 0; k < 4; k++) {
+      const p = dustPuffs[dustCursor % dustPuffs.length];
+      dustCursor++;
+      const spread = (k - 1.5) * 0.28;
+      p.mesh.position.set(x - dirX * 0.45 + (-dirZ) * spread, y - 0.38, z - dirZ * 0.45 + dirX * spread);
+      p.vx = -dirX * 0.5 + (-dirZ) * spread * 0.8;
+      p.vy = 0.45 + (k % 2) * 0.25;
+      p.vz = -dirZ * 0.5 + dirX * spread * 0.8;
+      p.life = 0.42;
+      p.mesh.scale.setScalar(1.0);
+      p.mesh.material.opacity = 0.75;
+      p.mesh.visible = true;
+    }
+  }
+
+  // =========================================================================
+  // Rescue Boat Docked at (8, 0, 0) — Ending Platform Landmark
+  // =========================================================================
+  const boatGroup = new THREE.Group();
+  boatGroup.position.set(BOAT_POS.x, BOAT_POS.y, BOAT_POS.z);
+
+  const boatHullMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.38, metalness: 0.15 });
+  const boatOrangeMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.42, metalness: 0.1 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.82, metalness: 0.05 });
+
+  // Timber dock cradles seated flush on y = 0 (zero interpenetration)
+  [-0.9, 0.0, 0.9].forEach(z => {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 0.22), woodMat);
+    beam.position.set(0, 0.08, z);
+    beam.castShadow = true;
+    beam.receiveShadow = true;
+    boatGroup.add(beam);
+  });
+
+  // Tapered boat hull along Z axis (length 3.2 u -> z in [-1.6, 1.6], beam 1.3 u -> x in [-0.65, 0.65])
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(0, 1.6);
+  hullShape.quadraticCurveTo(0.65, 0.9, 0.62, -1.2);
+  hullShape.lineTo(0.5, -1.55);
+  hullShape.lineTo(-0.5, -1.55);
+  hullShape.lineTo(-0.62, -1.2);
+  hullShape.quadraticCurveTo(-0.65, 0.9, 0, 1.6);
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.56, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+  hullGeo.rotateX(Math.PI / 2);
+  // After rotateX(PI/2): local shape Y -> world Z, depth extruded downward from y=0.78 -> 0.16
+  hullGeo.translate(0, 0.72, 0);
+  const hullMesh = new THREE.Mesh(hullGeo, boatHullMat);
+  hullMesh.castShadow = true;
+  hullMesh.receiveShadow = true;
+  boatGroup.add(hullMesh);
+
+  // High-vis rescue orange stripe & dark deck floor
+  const rimGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.12, bevelEnabled: false });
+  rimGeo.rotateX(Math.PI / 2);
+  rimGeo.scale(1.03, 1, 1.03);
+  rimGeo.translate(0, 0.80, 0);
+  const rimMesh = new THREE.Mesh(rimGeo, boatOrangeMat);
+  boatGroup.add(rimMesh);
+
+  const deckInset = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.08, 2.0), new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.7 }));
+  deckInset.position.set(0, 0.79, -0.15);
+  boatGroup.add(deckInset);
+
+  // Bench seats
+  [-0.7, 0.25].forEach(z => {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.1, 0.3), woodMat);
+    bench.position.set(0, 0.86, z);
+    boatGroup.add(bench);
+  });
+
+  // Rescue mast & pulsing cyan-white flare beacon (visible across whole chasm!)
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 2.3, 8), ironMat);
+  mast.position.set(0, 1.95, -0.95);
+  mast.castShadow = true;
+  boatGroup.add(mast);
+
+  const flareMat = new THREE.MeshBasicMaterial({ color: 0x88fff0 });
+  const flareOrb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), flareMat);
+  flareOrb.position.set(0, 3.16, -0.95);
+  boatGroup.add(flareOrb);
+
+  // Life preserver ring on side
+  const lifeRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.24, 0.065, 10, 18),
+    new THREE.MeshStandardMaterial({ color: 0xff3b1f, roughness: 0.5 })
+  );
+  lifeRing.rotation.y = Math.PI / 2;
+  lifeRing.position.set(-0.66, 0.62, 0.0);
+  boatGroup.add(lifeRing);
+
+  // Outboard motor at stern
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.32), rubberMat);
+  motor.position.set(0, 0.75, -1.58);
+  boatGroup.add(motor);
+
+  scene.add(boatGroup);
+
+  // =========================================================================
+  // Warning Signs (3 weathered signs seated flush on y = 0)
+  // =========================================================================
+  function addWarningSign(x, z, rotY, line1, line2, accent) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    // Post sits strictly behind signboard (zero z-fighting or clipped letters!)
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.25, 0.12), woodMat);
+    post.position.set(0, 1.125, -0.09);
+    post.castShadow = true;
+    g.add(post);
+
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 0.92, 0.1),
+      [
+        woodMat, woodMat, woodMat, woodMat,
+        new THREE.MeshStandardMaterial({ map: createSignTexture(line1, line2, accent), roughness: 0.55 }),
+        woodMat
+      ]
+    );
+    board.position.set(0, 1.95, 0.02);
+    board.castShadow = true;
+    g.add(board);
+    scene.add(g);
+  }
+  addWarningSign(-10.4, -2.1, -Math.PI * 0.22, "ESCAPE ROUTE", "CLIMB STAIRS", "#ffb703");
+  addWarningSign(-5.9, 3.2, -Math.PI * 0.5, "WARNING", "LAVA CHASM", "#ff5930");
+  addWarningSign(10.8, -2.2, -Math.PI * 0.58, "SAFE ZONE", "RESCUE BOAT", "#48e5c2");
+
+  // =========================================================================
+  // Scattered Basalt Rocks (Flush at y=0, non-overlapping explicit spots)
+  // =========================================================================
+  function createRock(x, z, radius, seed) {
+    const rng = createRng(seed);
+    const geo = new THREE.IcosahedronGeometry(radius, 1);
+    const pa = geo.attributes.position;
+    let minY = Infinity;
+    for (let i = 0; i < pa.count; i++) {
+      const s = 0.78 + rng() * 0.42;
+      const vx = pa.getX(i) * s;
+      const vy = pa.getY(i) * (0.58 + rng() * 0.28);
+      const vz = pa.getZ(i) * s;
+      pa.setXYZ(i, vx, vy, vz);
+      if (vy < minY) minY = vy;
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, rockMat);
+    m.position.set(x, -minY, z); // bottom strictly flush at y = 0 (zero interpenetration!)
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+
+  const rockSpots = [
+    [-19.5, -6.2, 1.35, 11],
+    [-21.8, 3.5, 1.6, 12],
+    [-14.2, 6.8, 1.1, 13],
+    [-16.8, -8.0, 0.95, 14],
+    [-11.8, 4.9, 0.78, 15],
+    [-12.2, -6.5, 0.85, 16],
+    [13.4, -5.8, 1.25, 21],
+    [18.2, 5.4, 1.45, 22],
+    [21.0, -3.2, 1.65, 23],
+    [14.5, 7.2, 0.92, 24],
+    [12.0, 1.8, 0.68, 25]
+  ];
+  rockSpots.forEach(([x, z, r, s]) => createRock(x, z, r, s));
+
+  // Decorative floating ash & glowing ember particles (deterministic drift)
+  const ASH_COUNT = 320;
+  const ashBase = new Float32Array(ASH_COUNT * 3);
+  const ashPhase = new Float32Array(ASH_COUNT);
+  const ashPositions = new Float32Array(ASH_COUNT * 3);
+  const ashRng = createRng(8899);
+  for (let i = 0; i < ASH_COUNT; i++) {
+    ashBase[i * 3 + 0] = (ashRng() - 0.5) * 68;
+    ashBase[i * 3 + 1] = -16 + ashRng() * 38;
+    ashBase[i * 3 + 2] = (ashRng() - 0.5) * 48;
+    ashPhase[i] = ashRng() * Math.PI * 2;
+  }
+  const ashGeo = new THREE.BufferGeometry();
+  ashGeo.setAttribute("position", new THREE.BufferAttribute(ashPositions, 3));
+  const ashMat = new THREE.PointsMaterial({
+    color: 0xff9248,
+    size: 0.22,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false
+  });
+  const ashPoints = new THREE.Points(ashGeo, ashMat);
+  scene.add(ashPoints);
+
+  // =========================================================================
+  // Humanoid Player Character (High-Vis Safety Jacket, ~1.8 u tall, 0.6 u wide)
+  // Built facing +X in local space; feet soles strictly at local y = 0.
+  // =========================================================================
+  const playerGroup = new THREE.Group();
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.45, metalness: 0.08 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf4f7ff, emissive: 0x334455, emissiveIntensity: 0.35, roughness: 0.3 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x262e3a, roughness: 0.8 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x1a1718, roughness: 0.85 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0be9b, roughness: 0.65 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.38, metalness: 0.12 });
+  const packMat = new THREE.MeshStandardMaterial({ color: 0x39454e, roughness: 0.78 });
+
+  // Torso (0.72 -> 1.32)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.62, 0.46), jacketMat);
+  torso.position.set(0, 1.04, 0);
+  torso.castShadow = true;
+  playerGroup.add(torso);
+
+  // Reflective chest/back safety stripes
+  const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.06, 0.475), stripeMat);
+  stripe1.position.set(0, 1.12, 0);
+  playerGroup.add(stripe1);
+  const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.055, 0.475), stripeMat);
+  stripe2.position.set(0, 0.90, 0);
+  playerGroup.add(stripe2);
+
+  // Survival backpack on -X (rear side)
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.34), packMat);
+  backpack.position.set(-0.25, 1.07, 0);
+  backpack.castShadow = true;
+  playerGroup.add(backpack);
+
+  // Head & rescue helmet (1.35 -> 1.80)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 14, 12), skinMat);
+  head.position.set(0, 1.54, 0);
+  head.castShadow = true;
+  playerGroup.add(head);
+
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.205, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), helmetMat);
+  helmet.position.set(0, 1.57, 0);
+  helmet.castShadow = true;
+  playerGroup.add(helmet);
+
+  const headlamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.1), beaconGlowMat);
+  headlamp.position.set(0.19, 1.63, 0);
+  playerGroup.add(headlamp);
+
+  // Dark eyes on +X face
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x16161a });
+  [-0.06, 0.06].forEach(z => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), eyeMat);
+    eye.position.set(0.175, 1.52, z);
+    playerGroup.add(eye);
+  });
+
+  // Articulated arms (pivoting from shoulder y = 1.28)
+  function makeArm(zOffset) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 1.28, zOffset);
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.46, 0.14), jacketMat);
+    sleeve.position.set(0, -0.22, 0);
+    sleeve.castShadow = true;
+    pivot.add(sleeve);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), skinMat);
+    hand.position.set(0, -0.49, 0);
+    pivot.add(hand);
+    playerGroup.add(pivot);
+    return pivot;
+  }
+  const leftArm = makeArm(-0.30);
+  const rightArm = makeArm(0.30);
+
+  // Articulated legs (pivoting from hip y = 0.72; boot sole strictly at y = 0.00!)
+  function makeLeg(zOffset) {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 0.72, zOffset);
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.17), pantsMat);
+    thigh.position.set(0, -0.30, 0);
+    thigh.castShadow = true;
+    pivot.add(thigh);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.18), bootMat);
+    boot.position.set(0.04, -0.65, 0);
+    boot.castShadow = true;
+    pivot.add(boot);
+    playerGroup.add(pivot);
+    return pivot;
+  }
+  const leftLeg = makeLeg(-0.125);
+  const rightLeg = makeLeg(0.125);
+
+  // Soft contact shadow disc directly beneath boots
+  const shadowDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.38, 16),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+  );
+  shadowDisc.rotation.x = -Math.PI / 2;
+  shadowDisc.position.y = 0.02;
+  playerGroup.add(shadowDisc);
+
+  scene.add(playerGroup);
+
+  // =========================================================================
+  // Verlet Rope Bridge Physics & Continuous Cylindrical Mesh
+  // =========================================================================
+  const ropeParticles = [];
+  for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+    const t = i / (ROPE_PARTICLE_COUNT - 1);
+    const x = ANCHOR_A.x + (ANCHOR_B.x - ANCHOR_A.x) * t;
+    const y = ANCHOR_A.y + (ANCHOR_B.y - ANCHOR_A.y) * t;
+    ropeParticles.push({ x, y, z: 0, ox: x, oy: y, oz: 0 });
+  }
+
+  let segmentTensions = new Array(ROPE_PARTICLE_COUNT - 1).fill(ROPE_PARTICLE_MASS * GRAVITY);
+  let maxTension = ROPE_PARTICLE_MASS * GRAVITY;
+  let peakTension = ROPE_PARTICLE_MASS * GRAVITY;
+  let playerLoadIndices = [-1, -1];
+  let crateLoadIndices = [-1, -1];
+
+  function resetRopeToRest() {
+    for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+      const t = i / (ROPE_PARTICLE_COUNT - 1);
+      const x = ANCHOR_A.x + (ANCHOR_B.x - ANCHOR_A.x) * t;
+      const y = ANCHOR_A.y + (ANCHOR_B.y - ANCHOR_A.y) * t;
+      ropeParticles[i].x = x;
+      ropeParticles[i].y = y;
+      ropeParticles[i].z = 0;
+      ropeParticles[i].ox = x;
+      ropeParticles[i].oy = y;
+      ropeParticles[i].oz = 0;
+    }
+    playerLoadIndices = [-1, -1];
+    crateLoadIndices = [-1, -1];
+    // Settle deterministically under its own gravity so rope visibly sags on frame 1
+    for (let step = 0; step < 120; step++) {
+      stepVerletRope(false, null, false, null, FIXED_DT);
+    }
+    computeTension(false, -1, -1, false, -1, -1);
+    updateRopeGeometry();
+  }
+
+  function findNearestTwoParticles(px) {
+    let best1 = 0, d1 = Infinity;
+    for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+      const d = Math.abs(ropeParticles[i].x - px);
+      if (d < d1) { d1 = d; best1 = i; }
+    }
+    let best2 = best1;
+    if (best1 === 0) best2 = 1;
+    else if (best1 === ROPE_PARTICLE_COUNT - 1) best2 = ROPE_PARTICLE_COUNT - 2;
+    else {
+      const dl = Math.abs(ropeParticles[best1 - 1].x - px);
+      const dr = Math.abs(ropeParticles[best1 + 1].x - px);
+      best2 = dl <= dr ? best1 - 1 : best1 + 1;
+    }
+    return [best1, best2];
+  }
+
+  function computeTension(isOnBridge, pA, pB, isCrateOnBridge, cA, cB) {
+    let mx = 0;
+    for (let i = 0; i < ROPE_PARTICLE_COUNT - 1; i++) {
+      const directLoad =
+        ROPE_PARTICLE_MASS +
+        (isOnBridge && (i === pA || i === pB) ? PLAYER_MASS * 0.5 : 0.0) +
+        (isOnBridge && (i + 1 === pA || i + 1 === pB) ? PLAYER_MASS * 0.5 : 0.0) +
+        (isCrateOnBridge && (i === cA || i === cB) ? CRATE_MASS * 0.5 : 0.0) +
+        (isCrateOnBridge && (i + 1 === cA || i + 1 === cB) ? CRATE_MASS * 0.5 : 0.0);
+      const Ti = directLoad * GRAVITY;
+      segmentTensions[i] = Ti;
+      if (Ti > mx) mx = Ti;
+    }
+    maxTension = mx;
+    if (mx > peakTension) peakTension = mx;
+  }
+
+  function stepVerletRope(isOnBridge, playerX, isCrateOnBridge, crateX, dt) {
+    let p1 = -1, p2 = -1;
+    let c1 = -1, c2 = -1;
+    if (isOnBridge && playerX !== null) {
+      [p1, p2] = findNearestTwoParticles(playerX);
+      playerLoadIndices = [p1, p2];
+    } else {
+      playerLoadIndices = [-1, -1];
+    }
+    if (isCrateOnBridge && crateX !== null) {
+      [c1, c2] = findNearestTwoParticles(crateX);
+      crateLoadIndices = [c1, c2];
+    } else {
+      crateLoadIndices = [-1, -1];
+    }
+
+    const dt2 = dt * dt;
+
+    // 1 & 2. Apply gravity (+ distributed player 600N and/or crate 1000N loads) and Verlet integrate
+    for (let i = 1; i < ROPE_PARTICLE_COUNT - 1; i++) {
+      const p = ropeParticles[i];
+      const vx = (p.x - p.ox) * ROPE_DAMPING;
+      const vy = (p.y - p.oy) * ROPE_DAMPING;
+      const vz = (p.z - p.oz) * ROPE_DAMPING;
+      p.ox = p.x;
+      p.oy = p.y;
+      p.oz = p.z;
+
+      let ay = -GRAVITY;
+      if (isOnBridge && (i === p1 || i === p2)) {
+        // Half of player weight (300 N) divided by particle mass (0.1 kg)
+        ay -= (PLAYER_WEIGHT * 0.5) / ROPE_PARTICLE_MASS;
+      }
+      if (isCrateOnBridge && (i === c1 || i === c2)) {
+        // Half of crate weight (500 N) divided by particle mass (0.1 kg)
+        ay -= (CRATE_WEIGHT * 0.5) / ROPE_PARTICLE_MASS;
+      }
+
+      p.x += vx;
+      p.y += vy + ay * dt2;
+      p.z += vz;
+    }
+
+    // 3. Enforce distance constraints for exactly 10 iterations (alternating sweep for symmetry)
+    for (let iter = 0; iter < CONSTRAINT_ITERATIONS; iter++) {
+      // 4. Fixed anchors never move
+      ropeParticles[0].x = ANCHOR_A.x;
+      ropeParticles[0].y = ANCHOR_A.y;
+      ropeParticles[0].z = ANCHOR_A.z;
+      ropeParticles[ROPE_PARTICLE_COUNT - 1].x = ANCHOR_B.x;
+      ropeParticles[ROPE_PARTICLE_COUNT - 1].y = ANCHOR_B.y;
+      ropeParticles[ROPE_PARTICLE_COUNT - 1].z = ANCHOR_B.z;
+
+      const forward = (iter % 2) === 0;
+      for (let step = 0; step < ROPE_PARTICLE_COUNT - 1; step++) {
+        const i = forward ? step : (ROPE_PARTICLE_COUNT - 2 - step);
+        const a = ropeParticles[i];
+        const b = ropeParticles[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dz = b.z - a.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist < 1e-6) continue;
+        const diff = (dist - ROPE_REST_LENGTH) / dist;
+
+        const aFixed = (i === 0);
+        const bFixed = (i + 1 === ROPE_PARTICLE_COUNT - 1);
+        if (aFixed) {
+          b.x -= dx * diff;
+          b.y -= dy * diff;
+          b.z -= dz * diff;
+        } else if (bFixed) {
+          a.x += dx * diff;
+          a.y += dy * diff;
+          a.z += dz * diff;
+        } else {
+          a.x += dx * diff * 0.5;
+          a.y += dy * diff * 0.5;
+          a.z += dz * diff * 0.5;
+          b.x -= dx * diff * 0.5;
+          b.y -= dy * diff * 0.5;
+          b.z -= dz * diff * 0.5;
+        }
+      }
+    }
+
+    computeTension(isOnBridge, p1, p2, isCrateOnBridge, c1, c2);
+  }
+
+  // Pre-allocated continuous cylindrical rope mesh (radius 0.05 u, zero per-frame GC)
+  const ROPE_LENGTH_SEGS = 45;
+  const ROPE_RADIAL_SEGS = 10;
+  const ropeVertCount = (ROPE_LENGTH_SEGS + 1) * (ROPE_RADIAL_SEGS + 1);
+  const ropePosArr = new Float32Array(ropeVertCount * 3);
+  const ropeUvArr = new Float32Array(ropeVertCount * 2);
+  const ropeIndices = [];
+
+  for (let i = 0; i <= ROPE_LENGTH_SEGS; i++) {
+    const u = i / ROPE_LENGTH_SEGS;
+    for (let j = 0; j <= ROPE_RADIAL_SEGS; j++) {
+      const v = j / ROPE_RADIAL_SEGS;
+      const idx = i * (ROPE_RADIAL_SEGS + 1) + j;
+      ropeUvArr[idx * 2 + 0] = u;
+      ropeUvArr[idx * 2 + 1] = v;
+    }
+  }
+  for (let i = 0; i < ROPE_LENGTH_SEGS; i++) {
+    for (let j = 0; j < ROPE_RADIAL_SEGS; j++) {
+      const a = i * (ROPE_RADIAL_SEGS + 1) + j;
+      const b = (i + 1) * (ROPE_RADIAL_SEGS + 1) + j;
+      const c = (i + 1) * (ROPE_RADIAL_SEGS + 1) + (j + 1);
+      const d = i * (ROPE_RADIAL_SEGS + 1) + (j + 1);
+      ropeIndices.push(a, b, d, b, c, d);
+    }
+  }
+  const ropeGeo = new THREE.BufferGeometry();
+  ropeGeo.setAttribute("position", new THREE.BufferAttribute(ropePosArr, 3));
+  ropeGeo.setAttribute("uv", new THREE.BufferAttribute(ropeUvArr, 2));
+  ropeGeo.setIndex(ropeIndices);
+
+  const ropeMat = new THREE.MeshStandardMaterial({
+    map: ropeTex,
+    roughness: 0.78,
+    metalness: 0.04,
+    emissive: 0x6b3a12,
+    emissiveIntensity: 0.42
+  });
+  const ropeMesh = new THREE.Mesh(ropeGeo, ropeMat);
+  ropeMesh.castShadow = true;
+  ropeMesh.receiveShadow = true;
+  ropeMesh.frustumCulled = false;
+  scene.add(ropeMesh);
+
+  // Small brass/iron binding knots marking each physics particle softly (purely visual cue)
+  const knotMeshes = [];
+  const knotGeo = new THREE.SphereGeometry(0.068, 8, 8);
+  const knotMat = new THREE.MeshStandardMaterial({ color: 0x5c3c1e, roughness: 0.8 });
+  for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+    const km = new THREE.Mesh(knotGeo, knotMat);
+    scene.add(km);
+    knotMeshes.push(km);
+  }
+
+  function sampleRopeLinear(u, out) {
+    const f = u * (ROPE_PARTICLE_COUNT - 1);
+    const i = Math.min(ROPE_PARTICLE_COUNT - 2, Math.floor(f));
+    const t = f - i;
+    const a = ropeParticles[i];
+    const b = ropeParticles[i + 1];
+    out.x = a.x + (b.x - a.x) * t;
+    out.y = a.y + (b.y - a.y) * t;
+    out.z = a.z + (b.z - a.z) * t;
+  }
+
+  const _pSample = new THREE.Vector3();
+  const _pNext = new THREE.Vector3();
+  const _pPrev = new THREE.Vector3();
+  const _tangent = new THREE.Vector3();
+  const _binormal = new THREE.Vector3(0, 0, 1);
+  const _normal = new THREE.Vector3();
+
+  function updateRopeGeometry() {
+    for (let i = 0; i <= ROPE_LENGTH_SEGS; i++) {
+      const u = i / ROPE_LENGTH_SEGS;
+      sampleRopeLinear(u, _pSample);
+      sampleRopeLinear(Math.min(1, u + 0.008), _pNext);
+      sampleRopeLinear(Math.max(0, u - 0.008), _pPrev);
+      _tangent.subVectors(_pNext, _pPrev).normalize();
+      _normal.crossVectors(_binormal, _tangent).normalize();
+
+      for (let j = 0; j <= ROPE_RADIAL_SEGS; j++) {
+        const theta = (j / ROPE_RADIAL_SEGS) * Math.PI * 2;
+        const ct = Math.cos(theta) * ROPE_RADIUS;
+        const st = Math.sin(theta) * ROPE_RADIUS;
+        const idx = (i * (ROPE_RADIAL_SEGS + 1) + j) * 3;
+        ropePosArr[idx + 0] = _pSample.x + _normal.x * ct + _binormal.x * st;
+        ropePosArr[idx + 1] = _pSample.y + _normal.y * ct + _binormal.y * st;
+        ropePosArr[idx + 2] = _pSample.z + _normal.z * ct + _binormal.z * st;
+      }
+    }
+    ropeGeo.attributes.position.needsUpdate = true;
+    ropeGeo.computeVertexNormals();
+
+    for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+      knotMeshes[i].position.set(ropeParticles[i].x, ropeParticles[i].y, ropeParticles[i].z);
+    }
+  }
+
+  // =========================================================================
+  // Subtle Procedural Audio (Optional, safe in headless mode)
+  // =========================================================================
+  let audioCtx = null;
+  function ensureAudio() {
+    if (audioCtx) return audioCtx;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    } catch (_) {
+      audioCtx = null;
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, dur, gainVal, type) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      if (ctx.state === "suspended") ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "triangle";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(gainVal || 0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // Game State & Controls
+  // =========================================================================
+  const player = {
+    x: PLAYER_START.x,
+    y: PLAYER_START.y,
+    z: PLAYER_START.z,
+    yaw: 0.0 // 0 faces +X; +yaw turns left toward -Z
+  };
+  const crate = {
+    x: CRATE_POS.x,
+    y: CRATE_POS.y,
+    z: CRATE_POS.z,
+    vx: 0,
+    vy: 0,
+    vz: 0
+  };
+  let onBridge = false;
+  let wasOnBridge = false;
+  let crateOnBridge = false;
+  let wasCrateOnBridge = false;
+  let totalLoadOnBridge = 0;
+  let nearCrate = false;
+  let canPushCrate = false;
+  let timeRemaining = INITIAL_TIME;
+  let gameState = "title"; // "title" | "playing" | "won" | "lost"
+  let walkCycle = 0;
+  let animTime = 0;
+  let physicsAccum = 0;
+  let lastFootstep = 0;
+
+  const camPosCurrent = new THREE.Vector3(-16, 5, 0);
+  const camTargetCurrent = new THREE.Vector3(-4, 3.8, 0);
+  let camInitialized = false;
+
+  const keys = Object.create(null);
+  function checkCrateProximity() {
+    const dx = crate.x - player.x;
+    const dz = crate.z - player.z;
+    const dy = (crate.y - 0.5) - player.y;
+    const horizDist = Math.hypot(dx, dz);
+    if (Math.abs(dy) > 1.25 || horizDist > CRATE_PUSH_RANGE || horizDist < 1e-4) {
+      return { near: Math.abs(dy) <= 1.25 && horizDist <= CRATE_PUSH_RANGE, facing: false, horizDist };
+    }
+    const fx = Math.cos(player.yaw);
+    const fz = -Math.sin(player.yaw);
+    const dot = (dx / horizDist) * fx + (dz / horizDist) * fz;
+    return { near: true, facing: dot > CRATE_PUSH_DOT, horizDist };
+  }
+
+  function applyCratePush() {
+    if (gameState !== "playing") return false;
+    const prox = checkCrateProximity();
+    if (!prox.facing) return false;
+    const fx = Math.cos(player.yaw);
+    const fz = -Math.sin(player.yaw);
+    // Apply push force 150 N / 100 kg = 1.5 u/s^2 impulse pulse (no cooldown!)
+    const dv = CRATE_PUSH_ACCEL * 0.85;
+    crate.vx += fx * dv;
+    crate.vz += fz * dv;
+    const spd = Math.hypot(crate.vx, crate.vz);
+    const maxPushSpeed = 4.2;
+    if (spd > maxPushSpeed) {
+      crate.vx = (crate.vx / spd) * maxPushSpeed;
+      crate.vz = (crate.vz / spd) * maxPushSpeed;
+    }
+    spawnPushDust(crate.x, crate.y, crate.z, fx, fz);
+    playTone(92, 0.09, 0.05, "sawtooth");
+    return true;
+  }
+
+  function handleKeyDown(e) {
+    const code = e.code || "";
+    const key = (e.key || "").toLowerCase();
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Enter"].includes(code) || code === "Enter") {
+      e.preventDefault();
+    }
+    keys[code] = true;
+    keys[key] = true;
+
+    if ((code === "Enter" || key === "enter") && gameState === "title") {
+      startGame();
+    } else if ((code === "KeyR" || key === "r") && (gameState === "won" || gameState === "lost" || gameState === "playing")) {
+      restartGame();
+    } else if ((code === "KeyE" || key === "e") && gameState === "playing") {
+      applyCratePush();
+    }
+  }
+  function handleKeyUp(e) {
+    keys[e.code || ""] = false;
+    keys[(e.key || "").toLowerCase()] = false;
+  }
+  window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", () => {
+    for (const k in keys) keys[k] = false;
+  });
+
+  // UI elements
+  const hudTimer = document.getElementById("hud-timer");
+  const hudPlayerMass = document.getElementById("hud-player-mass");
+  const hudCrateMass = document.getElementById("hud-crate-mass");
+  const hudTotalLoad = document.getElementById("hud-total-load");
+  const hudObjective = document.getElementById("hud-objective");
+  const hudTensionVal = document.getElementById("hud-tension-val");
+  const tensionBarFill = document.getElementById("tension-bar-fill");
+  const hudStatus = document.getElementById("hud-status");
+  const pushPrompt = document.getElementById("push-prompt");
+  const titleOverlay = document.getElementById("title-overlay");
+  const endOverlay = document.getElementById("end-overlay");
+  const endHeading = document.getElementById("end-heading");
+  const endDetail = document.getElementById("end-detail");
+
+  function syncPlayerMesh(dt, moving) {
+    playerGroup.position.set(player.x, onBridge ? player.y - 0.45 : player.y, player.z);
+    playerGroup.rotation.y = player.yaw;
+
+    if (moving && gameState === "playing") {
+      walkCycle += dt * 10.5;
+      const swing = Math.sin(walkCycle) * 0.52;
+      leftLeg.rotation.z = swing;
+      rightLeg.rotation.z = -swing;
+      if (onBridge) {
+        // Arms flared outward left (-Z) and right (+Z) for tightrope balance!
+        leftArm.rotation.x = 0.95 + Math.sin(walkCycle * 0.7) * 0.14;
+        rightArm.rotation.x = -0.95 + Math.sin(walkCycle * 0.7) * 0.14;
+        leftArm.rotation.z = 0;
+        rightArm.rotation.z = 0;
+      } else {
+        leftArm.rotation.x = 0;
+        rightArm.rotation.x = 0;
+        leftArm.rotation.z = -swing * 0.85;
+        rightArm.rotation.z = swing * 0.85;
+      }
+    } else {
+      leftLeg.rotation.z *= 0.82;
+      rightLeg.rotation.z *= 0.82;
+      if (onBridge) {
+        leftArm.rotation.x = 0.9 + Math.sin(animTime * 2.5) * 0.08;
+        rightArm.rotation.x = -0.9 + Math.sin(animTime * 2.5) * 0.08;
+        leftArm.rotation.z = 0;
+        rightArm.rotation.z = 0;
+      } else {
+        leftArm.rotation.x *= 0.82;
+        rightArm.rotation.x *= 0.82;
+        leftArm.rotation.z *= 0.82;
+        rightArm.rotation.z *= 0.82;
+      }
+    }
+    shadowDisc.position.y = onBridge ? 0.01 : 0.02;
+    shadowDisc.scale.setScalar(onBridge ? 0.65 : 1.0);
+  }
+
+  function updateCamera(immediate) {
+    let desiredPos, desiredTarget;
+    if (gameState === "title") {
+      // Dramatic elevated 3/4 establishing shot showcasing lava chasm, sagging rope bridge, player, crate, stairs & rescue boat
+      desiredPos = new THREE.Vector3(-12.5, 11.2, 16.5);
+      desiredTarget = new THREE.Vector3(-0.2, 5.2, -0.5);
+    } else {
+      const fx = Math.cos(player.yaw);
+      const fz = -Math.sin(player.yaw);
+      // Right vector relative to player facing direction: (-fz, fx)
+      const rx = -fz;
+      const rz = fx;
+
+      let backDist = 8.0;
+      let upDist = 5.0;
+      let sideOffset = 0.0;
+
+      // Smoothly lift & angle around the tower deck lip when the rope sags deeply under heavy loads
+      // so the upper deck never occludes the player or test crate on the bridge
+      if (onBridge && player.y < 9.4) {
+        const sagBlend = Math.min(1, Math.max(0, (9.4 - player.y) / 2.2));
+        upDist += sagBlend * 4.2;
+        sideOffset += sagBlend * 4.8;
+      } else if (crateOnBridge && player.y >= 8.5 && Math.abs(player.x) < 7.5 && Math.abs(player.z) < 2.0) {
+        // When standing on tower deck testing bridge with crate, shift slightly aside to show crate sagging below
+        sideOffset += 3.6;
+        upDist += 1.4;
+      }
+
+      desiredPos = new THREE.Vector3(
+        player.x - fx * backDist + rx * sideOffset,
+        player.y + upDist,
+        player.z - fz * backDist + rz * sideOffset
+      );
+
+      // Ensure camera never dips into ground or bridge
+      const camSup = findSupportSurface(desiredPos.x, desiredPos.z, desiredPos.y + 5, 20.0);
+      if (camSup && desiredPos.y < camSup.y + 1.4) {
+        desiredPos.y = camSup.y + 1.4;
+      }
+      if (desiredPos.y < 1.8) desiredPos.y = 1.8;
+
+      // Aim forward along player's facing direction so bridge + both platforms fit comfortably
+      const lookYOffset = onBridge ? 0.35 : Math.max(0.8, 3.8 - player.y * 0.34);
+      const lookDist = onBridge ? 6.5 : 4.2;
+      desiredTarget = new THREE.Vector3(
+        player.x + fx * lookDist,
+        player.y + lookYOffset,
+        player.z + fz * lookDist
+      );
+      if (crateOnBridge && !onBridge && player.y >= 8.5 && Math.abs(player.x) < 7.5) {
+        desiredTarget.set(
+          (player.x + crate.x) * 0.5,
+          Math.min(player.y, crate.y + 0.6),
+          0
+        );
+      }
+    }
+
+    if (immediate || !camInitialized) {
+      camPosCurrent.copy(desiredPos);
+      camTargetCurrent.copy(desiredTarget);
+      camInitialized = true;
+    } else {
+      camPosCurrent.lerp(desiredPos, 0.1);
+      camTargetCurrent.lerp(desiredTarget, 0.1);
+    }
+
+    camera.position.copy(camPosCurrent);
+    camera.lookAt(camTargetCurrent);
+  }
+
+  function syncCrateMesh() {
+    crateGroup.position.set(crate.x, crateOnBridge ? crate.y + 0.05 : crate.y, crate.z);
+    if (crateOnBridge) {
+      const [i1, i2] = findNearestTwoParticles(crate.x);
+      const a = i1 < i2 ? ropeParticles[i1] : ropeParticles[i2];
+      const b = i1 < i2 ? ropeParticles[i2] : ropeParticles[i1];
+      const slopeAngle = Math.atan2(b.y - a.y, b.x - a.x);
+      crateGroup.rotation.z = slopeAngle * 0.65;
+    } else {
+      const sup = findSupportSurface(crate.x, crate.z, crate.y - 0.5, 1.35);
+      if (sup && sup.surface.yAtMinZ !== sup.surface.yAtMaxZ) {
+        const s = sup.surface;
+        const slopeX = Math.atan2(s.yAtMaxZ - s.yAtMinZ, s.maxZ - s.minZ);
+        crateGroup.rotation.x = -slopeX * 0.7;
+      } else {
+        crateGroup.rotation.x = 0;
+      }
+      crateGroup.rotation.z = 0;
+    }
+  }
+
+  function updateHUD() {
+    const remInt = Math.max(0, Math.ceil(timeRemaining));
+    hudTimer.textContent = `Time Remaining: ${remInt}s`;
+    hudTimer.classList.toggle("urgent", timeRemaining <= 30 && gameState === "playing");
+
+    hudTensionVal.textContent = maxTension.toFixed(1);
+    const pct = Math.min(100, Math.max(2, (maxTension / 1700.0) * 100));
+    tensionBarFill.style.width = pct.toFixed(1) + "%";
+
+    const showGameplay = gameState === "playing";
+    hudPlayerMass.classList.toggle("hidden", !showGameplay);
+    hudCrateMass.classList.toggle("hidden", !(showGameplay && nearCrate));
+    const showTotal = (onBridge || crateOnBridge) && gameState !== "title";
+    hudTotalLoad.classList.toggle("hidden", !showTotal);
+    if (showTotal) {
+      hudTotalLoad.textContent = `Total Load: ${totalLoadOnBridge} kg`;
+    }
+    pushPrompt.classList.toggle("visible", showGameplay && canPushCrate);
+
+    if (gameState === "title") {
+      hudObjective.textContent = "Press ENTER to start";
+      hudStatus.textContent = "State: Ready · Bridge at Rest";
+    } else if (gameState === "playing") {
+      hudObjective.textContent = "Objective: Cross the bridge!";
+      if (onBridge && crateOnBridge) hudStatus.textContent = "State: BOTH ON ROPE BRIDGE (160 kg)";
+      else if (crateOnBridge) hudStatus.textContent = "State: Crate Testing Bridge (100 kg)";
+      else if (onBridge) hudStatus.textContent = "State: ON ROPE BRIDGE (60 kg)";
+      else hudStatus.textContent = player.y > 0.4 ? "State: Tower Stairs" : "State: Platform";
+    } else if (gameState === "won") {
+      const elapsed = Math.max(0, Math.round(INITIAL_TIME - timeRemaining));
+      hudObjective.textContent = `Escaped! Time: ${elapsed}s — Press R to restart`;
+      hudStatus.textContent = "State: Rescue Reached!";
+    } else if (gameState === "lost") {
+      hudObjective.textContent = "Time's Up! Press R to retry";
+      hudStatus.textContent = "State: Eruption Overtook Island";
+    }
+  }
+
+  function exportArenaState() {
+    window.__arena_state = {
+      playerPos: {
+        x: Number(player.x.toFixed(4)),
+        y: Number(player.y.toFixed(4)),
+        z: Number(player.z.toFixed(4))
+      },
+      cratePos: {
+        x: Number(crate.x.toFixed(4)),
+        y: Number(crate.y.toFixed(4)),
+        z: Number(crate.z.toFixed(4))
+      },
+      ropeParticles: ropeParticles.map(p => ({
+        x: Number(p.x.toFixed(4)),
+        y: Number(p.y.toFixed(4)),
+        z: Number(p.z.toFixed(4))
+      })),
+      timeRemaining: Number(timeRemaining.toFixed(3)),
+      onBridge: onBridge,
+      crateOnBridge: crateOnBridge,
+      totalLoadOnBridge: totalLoadOnBridge,
+      gameState: gameState,
+      maxTension: Number(maxTension.toFixed(2))
+    };
+  }
+
+  function resetAll() {
+    player.x = PLAYER_START.x;
+    player.y = PLAYER_START.y;
+    player.z = PLAYER_START.z;
+    player.yaw = 0.0;
+    crate.x = CRATE_POS.x;
+    crate.y = CRATE_POS.y;
+    crate.z = CRATE_POS.z;
+    crate.vx = 0;
+    crate.vy = 0;
+    crate.vz = 0;
+    onBridge = false;
+    wasOnBridge = false;
+    crateOnBridge = false;
+    wasCrateOnBridge = false;
+    totalLoadOnBridge = 0;
+    nearCrate = false;
+    canPushCrate = false;
+    timeRemaining = INITIAL_TIME;
+    walkCycle = 0;
+    physicsAccum = 0;
+    lastFootstep = 0;
+    peakTension = ROPE_PARTICLE_MASS * GRAVITY;
+    dustPuffs.forEach(p => { p.life = 0; p.mesh.visible = false; });
+    resetRopeToRest();
+    syncPlayerMesh(0, false);
+    syncCrateMesh();
+    updateCamera(true);
+    updateHUD();
+    exportArenaState();
+  }
+
+  function startGame() {
+    if (gameState !== "title") return;
+    ensureAudio();
+    playTone(392, 0.16, 0.07, "triangle");
+    gameState = "playing";
+    titleOverlay.classList.add("hidden");
+    endOverlay.classList.remove("visible", "lost");
+    updateHUD();
+    exportArenaState();
+  }
+
+  function restartGame() {
+    ensureAudio();
+    playTone(330, 0.14, 0.06, "triangle");
+    resetAll();
+    gameState = "playing";
+    titleOverlay.classList.add("hidden");
+    endOverlay.classList.remove("visible", "lost");
+    updateHUD();
+    exportArenaState();
+  }
+
+  function checkBridgeContact(px, py, pz) {
+    // Exact spec: horizontal distance from bridge centerline < 0.5 u AND y within 2 u of nearest rope particle
+    if (px < ANCHOR_A.x || px > ANCHOR_B.x) return { on: false, nearestIdx: -1 };
+    if (Math.abs(pz) >= 0.5) return { on: false, nearestIdx: -1 };
+    let nearestIdx = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+      const dx = ropeParticles[i].x - px;
+      const d = Math.abs(dx);
+      if (d < bestD) { bestD = d; nearestIdx = i; }
+    }
+    const ny = ropeParticles[nearestIdx].y;
+    if (Math.abs(py - ny) < 2.0) {
+      return { on: true, nearestIdx };
+    }
+    return { on: false, nearestIdx };
+  }
+
+  function checkCrateBridgeContact(cx, cy, cz) {
+    // Exact C2 spec: horizontal distance from bridge centerline < 0.6 u AND y within 2 u of nearest rope particle
+    if (cx < ANCHOR_A.x || cx > ANCHOR_B.x) return { on: false, nearestIdx: -1 };
+    if (Math.abs(cz) >= 0.6) return { on: false, nearestIdx: -1 };
+    let nearestIdx = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < ROPE_PARTICLE_COUNT; i++) {
+      const d = Math.abs(ropeParticles[i].x - cx);
+      if (d < bestD) { bestD = d; nearestIdx = i; }
+    }
+    const ny = ropeParticles[nearestIdx].y;
+    if (Math.abs(cy - ny) < 2.0) {
+      return { on: true, nearestIdx };
+    }
+    return { on: false, nearestIdx };
+  }
+
+  function clampCrateToSafeWalkable(prevX, prevZ, nextX, nextZ, crateBottomY) {
+    const isElevated = crateBottomY > 0.35;
+    const nearStartMouth = nextX >= -5.55 && nextX <= -4.2 && Math.abs(nextZ) <= 0.55 && crateBottomY >= 8.5;
+    const nearEndMouth = nextX <= 5.55 && nextX >= 4.2 && Math.abs(nextZ) <= 0.55 && crateBottomY >= 8.5;
+    if (nearStartMouth || nearEndMouth) {
+      return { x: nextX, z: Math.max(-0.52, Math.min(0.52, nextZ)) };
+    }
+
+    const half = CRATE_SIZE * 0.52;
+    function isValidCrate(cx, cz) {
+      if (isElevated && cx >= -5.55 && cx <= -4.2 && Math.abs(cz) <= 0.55 && crateBottomY >= 8.5) return true;
+      if (isElevated && cx <= 5.55 && cx >= 4.2 && Math.abs(cz) <= 0.55 && crateBottomY >= 8.5) return true;
+      // Keep crate from slipping sideways through divider railings between stair flights
+      if (isElevated) {
+        if (cz > -7.15 && cz < -1.9 && ((prevX <= -7.2 && cx > -7.2) || (prevX >= -7.2 && cx < -7.2))) return false;
+        if (cz > 2.15 && cz < 7.15 && ((prevX <= 6.9 && cx > 6.9) || (prevX >= 6.9 && cx < 6.9))) return false;
+      }
+      const seamPad = 0.08;
+      for (let i = 0; i < WALK_SURFACES.length; i++) {
+        const s = WALK_SURFACES[i];
+        if (isElevated && (s.id === "start_platform" || s.id === "end_platform")) continue;
+        if (cx >= s.minX - seamPad && cx <= s.maxX + seamPad && cz >= s.minZ - seamPad && cz <= s.maxZ + seamPad) {
+          const sy = surfaceYAt(s, cz);
+          if (Math.abs(sy - crateBottomY) <= 1.25) return true;
+        }
+      }
+      if (!isElevated) {
+        const mainP = (cx <= -5 - half && cx >= -25 + half && cz >= -10 + half && cz <= 10 - half)
+                   || (cx >= 5 + half && cx <= 25 - half && cz >= -10 + half && cz <= 10 - half);
+        if (mainP) {
+          // Don't let crate pass into tower piers or boat hull
+          if (cx > -5.9 - half && cx < -5.0 && cz > 1.1 && cz < 2.1) return false;
+          if (cx > -5.9 - half && cx < -5.0 && cz > -1.8 && cz < -1.0) return false;
+          if (cx > BOAT_POS.x - 1.2 && cx < BOAT_POS.x + 1.2 && cz > BOAT_POS.z - 2.1 && cz < BOAT_POS.z + 2.1) return false;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (isValidCrate(nextX, nextZ)) return { x: nextX, z: nextZ };
+    if (isValidCrate(nextX, prevZ)) return { x: nextX, z: prevZ };
+    if (isValidCrate(prevX, nextZ)) return { x: prevX, z: nextZ };
+    return { x: prevX, z: prevZ };
+  }
+
+  function stepCratePhysics(dt) {
+    // Sliding friction opposing crate motion (exact CRATE_FRICTION = 0.6)
+    const speed = Math.hypot(crate.vx, crate.vz);
+    if (speed > 1e-4) {
+      const decel = CRATE_FRICTION * 3.0;
+      const newSpeed = Math.max(0, speed - decel * dt);
+      const scale = newSpeed / speed;
+      crate.vx *= scale;
+      crate.vz *= scale;
+    } else {
+      crate.vx = 0;
+      crate.vz = 0;
+    }
+
+    if (speed > 1e-4) {
+      const candX = crate.x + crate.vx * dt;
+      const candZ = crate.z + crate.vz * dt;
+      if (crateOnBridge && candX >= ANCHOR_A.x && candX <= ANCHOR_B.x) {
+        crate.x = candX;
+        crate.z = Math.max(-0.52, Math.min(0.52, candZ));
+      } else {
+        const safe = clampCrateToSafeWalkable(crate.x, crate.z, candX, candZ, crate.y - 0.5);
+        if (safe.x === crate.x && Math.abs(crate.vx) > 0.01) crate.vx = 0;
+        if (safe.z === crate.z && Math.abs(crate.vz) > 0.01) crate.vz = 0;
+        crate.x = safe.x;
+        crate.z = safe.z;
+      }
+    }
+
+    // Check rope contact & vertical gravity
+    const cContact = checkCrateBridgeContact(crate.x, crate.y, crate.z);
+    crateOnBridge = cContact.on;
+    if (crateOnBridge && !wasCrateOnBridge && gameState === "playing") {
+      playTone(115, 0.2, 0.07, "sawtooth");
+    }
+    wasCrateOnBridge = crateOnBridge;
+
+    if (!crateOnBridge) {
+      const sup = findSupportSurface(crate.x, crate.z, crate.y - 0.5, 1.35);
+      const targetBottomY = sup ? sup.y : 0;
+      if (crate.y - 0.5 <= targetBottomY + 0.06 && crate.vy <= 0) {
+        crate.y = targetBottomY + 0.5;
+        crate.vy = 0;
+      } else {
+        crate.vy -= GRAVITY * dt;
+        crate.y += crate.vy * dt;
+        if (crate.y - 0.5 < targetBottomY) {
+          crate.y = targetBottomY + 0.5;
+          crate.vy = 0;
+        }
+      }
+    }
+    return cContact;
+  }
+
+  function stepPlayerAndPhysics(dt) {
+    let moving = false;
+
+    if (gameState === "playing") {
+      // Countdown timer
+      timeRemaining = Math.max(0, timeRemaining - dt);
+      if (timeRemaining <= 0) {
+        gameState = "lost";
+        endHeading.textContent = "Time's Up! Press R to retry";
+        endDetail.textContent = "The volcano erupted before you reached the rescue boat.";
+        endOverlay.classList.add("visible", "lost");
+        playTone(130, 0.45, 0.09, "sawtooth");
+        updateHUD();
+        return false;
+      }
+
+      // Rotation (A = left / +yaw, D = right / -yaw)
+      const turnLeft = keys["KeyA"] || keys["a"];
+      const turnRight = keys["KeyD"] || keys["d"];
+      if (turnLeft) player.yaw += PLAYER_TURN_SPEED * dt;
+      if (turnRight) player.yaw -= PLAYER_TURN_SPEED * dt;
+
+      // Movement (W = forward, S = backward)
+      const moveF = keys["KeyW"] || keys["w"];
+      const moveB = keys["KeyS"] || keys["s"];
+      let moveDir = 0;
+      if (moveF) moveDir += 1;
+      if (moveB) moveDir -= 1;
+
+      if (moveDir !== 0) {
+        moving = true;
+        const fx = Math.cos(player.yaw);
+        const fz = -Math.sin(player.yaw);
+        let candX = player.x + fx * moveDir * PLAYER_SPEED * dt;
+        let candZ = player.z + fz * moveDir * PLAYER_SPEED * dt;
+
+        if (onBridge && candX >= ANCHOR_A.x && candX <= ANCHOR_B.x) {
+          // Keep player from walking through crate when both are on the bridge!
+          if (Math.abs(player.y - (crate.y - 0.5)) < 1.5) {
+            const half = CRATE_SIZE * 0.5;
+            const cMinX = crate.x - half - PLAYER_RADIUS;
+            const cMaxX = crate.x + half + PLAYER_RADIUS;
+            const cMinZ = crate.z - half - PLAYER_RADIUS;
+            const cMaxZ = crate.z + half + PLAYER_RADIUS;
+            if (candX > cMinX && candX < cMaxX && candZ > cMinZ && candZ < cMaxZ) {
+              candX = player.x <= crate.x ? Math.min(candX, cMinX) : Math.max(candX, cMaxX);
+            }
+          }
+          player.x = candX;
+          player.z = Math.max(-0.42, Math.min(0.42, candZ));
+        } else {
+          const safe = clampToSafeWalkable(player.x, player.z, candX, candZ, player.y);
+          player.x = safe.x;
+          player.z = safe.z;
+        }
+
+        if (animTime - lastFootstep > 0.34) {
+          lastFootstep = animTime;
+          playTone(onBridge ? 140 : 95, 0.05, 0.025, "triangle");
+        }
+      }
+    }
+
+    // Step crate motion & detect crate-rope contact
+    const crateContact = stepCratePhysics(dt);
+
+    // Detect player-rope contact
+    const contact = checkBridgeContact(player.x, player.y, player.z);
+    onBridge = contact.on;
+
+    if (onBridge && !wasOnBridge && gameState === "playing") {
+      playTone(190, 0.14, 0.05, "sawtooth");
+    }
+    wasOnBridge = onBridge;
+
+    totalLoadOnBridge = (onBridge ? PLAYER_MASS : 0) + (crateOnBridge ? CRATE_MASS : 0);
+
+    stepVerletRope(onBridge, onBridge ? player.x : null, crateOnBridge, crateOnBridge ? crate.x : null, dt);
+
+    // Constrain player Y strictly to rope or walkable platform/stairs
+    if (onBridge) {
+      const postContact = checkBridgeContact(player.x, player.y, player.z);
+      const nIdx = postContact.nearestIdx >= 0 ? postContact.nearestIdx : contact.nearestIdx;
+      if (nIdx >= 0) {
+        // Exact spec formula: player.y = (nearest rope particle Y) + 0.5 u
+        player.y = ropeParticles[nIdx].y + 0.5;
+      }
+    } else {
+      const sup = findSupportSurface(player.x, player.z, player.y, 1.35);
+      if (sup) {
+        player.y = sup.y;
+      }
+    }
+
+    // Constrain crate Y strictly to rope when on bridge
+    if (crateOnBridge) {
+      const postCrate = checkCrateBridgeContact(crate.x, crate.y, crate.z);
+      const cIdx = postCrate.nearestIdx >= 0 ? postCrate.nearestIdx : crateContact.nearestIdx;
+      if (cIdx >= 0) {
+        // Exact C2 spec formula: crate.y = (nearest rope particle Y) + 0.5 u
+        crate.y = ropeParticles[cIdx].y + 0.5;
+        crate.vy = 0;
+      }
+    }
+
+    // Update proximity prompt flags
+    const prox = checkCrateProximity();
+    nearCrate = prox.near;
+    canPushCrate = prox.facing;
+
+    // Victory condition: x > 7 AND z within [-10, 10]
+    if (gameState === "playing" && player.x > 7.0 && player.z >= -10.0 && player.z <= 10.0) {
+      gameState = "won";
+      const elapsed = Math.max(0, Math.round(INITIAL_TIME - timeRemaining));
+      endHeading.textContent = `Escaped! Time: ${elapsed}s — Press R to restart`;
+      endDetail.textContent = `Peak Rope Tension Recorded: ${peakTension.toFixed(1)} N`;
+      endOverlay.classList.add("visible");
+      endOverlay.classList.remove("lost");
+      playTone(523.25, 0.18, 0.08, "triangle");
+      setTimeout(() => playTone(659.25, 0.24, 0.08, "triangle"), 140);
+      setTimeout(() => playTone(783.99, 0.36, 0.09, "triangle"), 300);
+    }
+
+    return moving;
+  }
+
+  function updateAtmosphere(dt) {
+    animTime += dt;
+    // Scroll molten lava slowly & pulse glow deterministically
+    lavaTex.offset.x = (animTime * 0.014) % 1;
+    lavaTex.offset.y = (animTime * 0.009) % 1;
+    lavaLight.intensity = 3.9 + Math.sin(animTime * 2.1) * 0.55;
+    flareOrb.scale.setScalar(0.92 + Math.sin(animTime * 5.0) * 0.14);
+    boatLight.intensity = 2.4 + Math.sin(animTime * 5.0) * 0.7;
+
+    // Gentle upward rising ash/ember flow
+    const attr = ashGeo.attributes.position;
+    for (let i = 0; i < ASH_COUNT; i++) {
+      const ph = ashPhase[i];
+      const bx = ashBase[i * 3 + 0];
+      const by = ashBase[i * 3 + 1];
+      const bz = ashBase[i * 3 + 2];
+      const y = ((by + 16 + animTime * 1.4) % 38) - 16;
+      const x = bx + Math.sin(animTime * 0.65 + ph) * 1.6;
+      const z = bz + Math.cos(animTime * 0.55 + ph * 1.3) * 1.4;
+      attr.setXYZ(i, x, y, z);
+    }
+    attr.needsUpdate = true;
+
+    // Update push dust particles
+    for (let i = 0; i < dustPuffs.length; i++) {
+      const p = dustPuffs[i];
+      if (p.life > 0) {
+        p.life -= dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        const frac = Math.max(0, p.life / 0.42);
+        p.mesh.material.opacity = frac * 0.72;
+        p.mesh.scale.setScalar(0.6 + (1 - frac) * 1.4);
+        if (p.life <= 0) p.mesh.visible = false;
+      }
+    }
+  }
+
+  // =========================================================================
+  // Initialization & Main Loop
+  // =========================================================================
+  resetAll();
+
+  let lastFrameTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const frameDt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    updateAtmosphere(frameDt);
+
+    physicsAccum += frameDt;
+    let moving = false;
+    while (physicsAccum >= FIXED_DT) {
+      if (gameState === "playing") {
+        moving = stepPlayerAndPhysics(FIXED_DT) || moving;
+      } else {
+        // Keep rope strictly in settled physics simulation (resting sag on title, live settle after win/loss)
+        stepVerletRope(onBridge, onBridge ? player.x : null, crateOnBridge, crateOnBridge ? crate.x : null, FIXED_DT);
+      }
+      physicsAccum -= FIXED_DT;
+    }
+
+    updateRopeGeometry();
+    syncPlayerMesh(frameDt, moving);
+    syncCrateMesh();
+    updateCamera(false);
+    updateHUD();
+    exportArenaState();
+
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
