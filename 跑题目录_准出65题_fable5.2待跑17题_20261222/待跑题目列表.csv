@@ -1,0 +1,18 @@
+﻿题号,目录,轮数,原因,类型
+T011,T11_818_11_badminton_smash_3d,6,质量问题（配额限流重试风暴），需要重跑,quality
+T012,T12_818_12_broadside_age_of_sail,5,质量问题（配额限流重试风暴），需要重跑,quality
+T013,T13_818_13_emberwing_hunt_3d,7,质量问题（配额限流重试风暴），需要重跑,quality
+T014,T14_818_14_jade_blade_courtyard_3d,6,质量问题（配额限流重试风暴），需要重跑,quality
+T027,T27_821_27_terra_golem_3d,7,fable5.2 未交付，需要补跑,missing
+T075,T75_824_75_longshot_ridge_3d,9,fable5.2 未交付，需要补跑,missing
+T086,T86_824_86_tightrope_gala_3d,9,fable5.2 未交付，需要补跑,missing
+T089,T89_824_89_vertical_limit_3d,11,fable5.2 未交付，需要补跑,missing
+T092,T92_825_92_cadence_blade_3d,10,待核账：C6 有 157 token 统计差异，C10 流异常重试,reconcile
+T108,T108_826_108_colossus_ascent_3d,10,Fable-5.2 包 cp1 无游戏脚本（截断），需要重跑,invalid_html
+T111,T111_826_111_emberwatch_district_3d,10,fable5.2 未交付，需要补跑,missing
+T113,T113_826_113_frozen_testimony_3d,10,fable5.2 未交付，需要补跑,missing
+T121,T121_826_121_moonlit_manor_3d,10,fable5.2 未交付，需要补跑,missing
+T122,T122_826_122_overwatch_vector_3d,10,fable5.2 未交付，需要补跑,missing
+T124,T124_826_124_pearlback_tides_3d,10,fable5.2 未交付，需要补跑,missing
+T145,T145_827_145_expedition_survival_3d,5,fable5.2 未交付，需要补跑,missing
+T149,T149_827_149_rope_bridge_escape_3d,5,fable5.2 未交付，需要补跑,missing
