@@ -1,0 +1,3665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Terra Golem</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1b2826;
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+    color: #f4efe3;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Subtle atmospheric vignette */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, rgba(255,235,205,0) 56%, rgba(16,28,25,0.42) 100%);
+  }
+
+  /* Ready overlay — crisp transparent framing leaving the golem & island center clear! */
+  #ready-screen {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 36px 28px 34px;
+    background: linear-gradient(180deg, rgba(16,28,26,0.44) 0%, rgba(16,28,26,0.04) 28%, rgba(16,28,26,0.04) 68%, rgba(16,28,26,0.58) 100%);
+    transition: opacity 0.45s ease, visibility 0.45s ease;
+  }
+  #ready-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .title-crest {
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    margin-bottom: 0;
+  }
+  .crest-rune {
+    width: 34px; height: 34px; margin-bottom: 10px;
+    border: 2px solid rgba(110, 240, 224, 0.85);
+    transform: rotate(45deg);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 22px rgba(94, 234, 212, 0.45), inset 0 0 10px rgba(94, 234, 212, 0.28);
+    background: rgba(16, 40, 38, 0.55);
+  }
+  .crest-rune::after {
+    content: ''; width: 12px; height: 12px;
+    background: radial-gradient(circle, #a5f3fc 0%, #2dd4bf 70%, transparent 100%);
+    box-shadow: 0 0 10px #5eead4;
+  }
+  h1 {
+    font-family: 'Georgia', 'Palatino Linotype', 'Book Antiqua', serif;
+    font-size: clamp(38px, 5.4vw, 64px);
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    color: #fbf4e4;
+    text-shadow: 0 4px 24px rgba(15, 28, 25, 0.85), 0 0 32px rgba(251, 191, 126, 0.4);
+    line-height: 1.05;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 14px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #e6f2e4;
+    text-shadow: 0 2px 10px rgba(10, 20, 18, 0.92);
+  }
+
+  .ready-bottom {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .controls-card {
+    background: rgba(18, 32, 30, 0.72);
+    border: 1px solid rgba(185, 224, 205, 0.34);
+    border-radius: 999px;
+    padding: 10px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 10px 22px;
+    box-shadow: 0 10px 30px rgba(8, 18, 16, 0.42);
+    backdrop-filter: blur(8px);
+    margin-bottom: 0;
+  }
+  .ctrl-item { display: flex; align-items: center; gap: 8px; }
+  .ctrl-key {
+    display: flex; align-items: center; gap: 4px;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    color: #f6efe0;
+    background: linear-gradient(180deg, rgba(64, 96, 88, 0.94), rgba(35, 58, 53, 0.96));
+    border: 1px solid rgba(148, 232, 214, 0.45);
+    box-shadow: 0 2px 0 rgba(10, 20, 18, 0.85);
+  }
+  .ctrl-desc {
+    font-size: 13px; color: #e8f1e6; display: flex; align-items: center;
+  }
+
+  #start-btn {
+    padding: 11px 42px;
+    border-radius: 999px;
+    border: 1px solid rgba(153, 246, 228, 0.82);
+    background: linear-gradient(180deg, rgba(36, 114, 102, 0.92), rgba(20, 70, 64, 0.96));
+    color: #f9f6ed;
+    font-size: 15px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 26px rgba(45, 212, 191, 0.38), inset 0 1px 0 rgba(255,255,255,0.28);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  #start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 32px rgba(94, 234, 212, 0.52), inset 0 1px 0 rgba(255,255,255,0.38);
+  }
+  .ready-hint {
+    margin-top: 0; font-size: 12px; letter-spacing: 0.12em;
+    color: rgba(235, 246, 238, 0.9);
+    text-transform: uppercase;
+    text-shadow: 0 2px 8px rgba(10, 20, 18, 0.88);
+  }
+
+  /* Active HUD */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    opacity: 0; transition: opacity 0.4s ease;
+  }
+  #hud.visible { opacity: 1; }
+
+  .hud-pill {
+    position: fixed;
+    background: rgba(18, 32, 30, 0.68);
+    border: 1px solid rgba(185, 224, 205, 0.28);
+    border-radius: 12px;
+    padding: 10px 16px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 22px rgba(10, 20, 18, 0.34);
+  }
+
+  #hud-plots { top: 18px; left: 20px; display: flex; flex-direction: column; gap: 7px; min-width: 196px; }
+  .hud-label {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: #9ec8b9; font-weight: 700;
+  }
+  .plots-row { display: flex; align-items: center; gap: 12px; }
+  #plots-count {
+    font-family: 'Georgia', serif;
+    font-size: 24px; font-weight: 700; color: #fbf4e4; line-height: 1;
+  }
+  .plot-pips { display: flex; gap: 8px; }
+  .plot-pip {
+    position: relative; width: 32px; height: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px; overflow: hidden;
+    border: 1px solid rgba(210, 235, 220, 0.26);
+  }
+  .plot-pip-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #22d3ee, #5eead4);
+    transition: width 0.08s linear;
+  }
+  .plot-pip.bloomed {
+    border-color: rgba(163, 255, 168, 0.85);
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+  }
+  .plot-pip.bloomed .plot-pip-fill {
+    width: 100% !important;
+    background: linear-gradient(90deg, #4ade80, #bef264);
+  }
+
+  #hud-top-right {
+    top: 18px; right: 20px; display: flex; align-items: center; gap: 12px;
+    pointer-events: auto;
+  }
+  #hud-time {
+    font-variant-numeric: tabular-nums;
+    font-size: 18px; font-weight: 700; color: #fbf4e4; letter-spacing: 0.06em;
+  }
+  .hud-btn {
+    border: 1px solid rgba(185, 224, 205, 0.34);
+    background: rgba(34, 58, 53, 0.72);
+    color: #e6f2e8;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .hud-btn:hover { background: rgba(54, 92, 82, 0.88); }
+
+  #hud-golem { bottom: 18px; left: 20px; min-width: 160px; }
+  .coord-row {
+    display: flex; gap: 14px; margin-top: 3px;
+    font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #f6efe0;
+  }
+  .coord-row span b { color: #86efac; font-weight: 700; margin-right: 4px; }
+
+  #hud-cursor { bottom: 18px; right: 20px; min-width: 215px; text-align: right; }
+  .cursor-stats {
+    display: flex; justify-content: flex-end; gap: 12px; margin-top: 3px;
+    font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #f6efe0;
+  }
+  .cursor-stats .h-val b { color: #fcd34d; }
+  .cursor-stats .w-val b { color: #67e8f9; }
+  .cursor-stats .f-val b { color: #fdba74; }
+  .cursor-hint {
+    margin-top: 5px; font-size: 11px; color: #cfe2d5; letter-spacing: 0.05em;
+  }
+
+  /* Wheel status inside top-left HUD */
+  .wheels-sep {
+    height: 1px; background: rgba(185, 224, 205, 0.2); margin: 4px 0 2px;
+  }
+  .wheel-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: #dceae0; font-weight: 600;
+  }
+  .wheel-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 24px; height: 20px; padding: 0 7px;
+    border-radius: 6px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+    background: rgba(255,255,255,0.10); color: #9fb2a8; border: 1px solid rgba(255,255,255,0.18);
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .wheel-badge.spd-1 {
+    background: rgba(217, 119, 6, 0.38); color: #fde68a; border-color: rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.28);
+  }
+  .wheel-badge.spd-2 {
+    background: rgba(245, 158, 11, 0.68); color: #fffbeb; border-color: rgba(254, 240, 138, 0.95);
+    box-shadow: 0 0 12px rgba(253, 224, 71, 0.62);
+  }
+  .twin-bar-wrap {
+    margin-top: 3px; height: 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.13); overflow: hidden;
+    border: 1px solid rgba(210, 235, 220, 0.2);
+  }
+  .twin-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #f59e0b, #fef08a);
+    transition: width 0.08s linear;
+  }
+  .twin-bar-wrap.done .twin-bar-fill {
+    width: 100% !important;
+    background: linear-gradient(90deg, #fbbf24, #86efac);
+  }
+
+  /* Stacked Victory Banners (earned in either order!) */
+  #banners-wrap {
+    position: fixed; top: 13%; left: 50%; transform: translateX(-50%);
+    z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    pointer-events: none;
+  }
+  .win-banner {
+    text-align: center;
+    padding: 16px 38px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(20, 48, 40, 0.86), rgba(14, 34, 29, 0.90));
+    border: 1.5px solid rgba(167, 243, 208, 0.72);
+    box-shadow: 0 16px 42px rgba(8, 22, 18, 0.56), 0 0 36px rgba(74, 222, 128, 0.28);
+    backdrop-filter: blur(8px);
+    display: none;
+  }
+  .win-banner.visible { display: block; }
+  .win-banner.wheels-theme {
+    background: linear-gradient(180deg, rgba(52, 36, 16, 0.88), rgba(34, 23, 10, 0.92));
+    border-color: rgba(254, 240, 138, 0.82);
+    box-shadow: 0 16px 42px rgba(18, 12, 6, 0.58), 0 0 36px rgba(251, 191, 36, 0.34);
+  }
+  .win-banner h2 {
+    font-family: 'Georgia', 'Palatino Linotype', serif;
+    font-size: clamp(24px, 3.3vw, 38px);
+    letter-spacing: 0.14em; color: #f6fdf6;
+    text-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+  }
+  .win-banner.wheels-theme h2 {
+    color: #fffbeb;
+    text-shadow: 0 0 20px rgba(251, 191, 36, 0.55);
+  }
+  .win-time {
+    margin-top: 5px; font-size: 16px; font-weight: 700;
+    color: #a7f3d0; font-variant-numeric: tabular-nums; letter-spacing: 0.1em;
+  }
+  .win-banner.wheels-theme .win-time { color: #fde68a; }
+  .win-sub {
+    margin-top: 4px; font-size: 11px; letter-spacing: 0.15em;
+    color: #d1e6d8; text-transform: uppercase;
+  }
+  #cast-bar-wrap {
+    margin-top: 5px; height: 4px; border-radius: 999px;
+    background: rgba(255,255,255,0.12); overflow: hidden; opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  #cast-bar-wrap.active { opacity: 1; }
+  #cast-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #22d3ee, #fde68a);
+  }
+
+  /* Removed single-banner CSS replaced by #banners-wrap above */
+</style>
+</head>
+<body>
+
+<div id="vignette"></div>
+
+<div id="ready-screen">
+  <div class="title-crest">
+    <div class="crest-rune"></div>
+    <h1>TERRA GOLEM</h1>
+    <div class="subtitle">Sculpt the Ridge &middot; Wake the Terraces</div>
+  </div>
+  <div class="ready-bottom">
+    <div class="controls-card">
+      <div class="ctrl-item"><div class="ctrl-key"><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span></div><div class="ctrl-desc">Walk</div></div>
+      <div class="ctrl-item"><div class="ctrl-key"><span class="kbd">Q</span></div><div class="ctrl-desc">Raise Tile (+1)</div></div>
+      <div class="ctrl-item"><div class="ctrl-key"><span class="kbd">E</span></div><div class="ctrl-desc">Lower Tile (&minus;1)</div></div>
+      <div class="ctrl-item"><div class="ctrl-key"><span class="kbd">R</span></div><div class="ctrl-desc">Reset Island</div></div>
+    </div>
+    <button id="start-btn" type="button">Enter</button>
+    <div class="ready-hint">Bloom all three 2&times;2 plots &middot; Spin both waterwheels at speed 2 for 10s</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="hud-plots" class="hud-pill">
+    <div class="hud-label">Plots Bloomed</div>
+    <div class="plots-row">
+      <div id="plots-count">0/3</div>
+      <div class="plot-pips">
+        <div class="plot-pip" id="pip-0"><div class="plot-pip-fill" id="pip-fill-0"></div></div>
+        <div class="plot-pip" id="pip-1"><div class="plot-pip-fill" id="pip-fill-1"></div></div>
+        <div class="plot-pip" id="pip-2"><div class="plot-pip-fill" id="pip-fill-2"></div></div>
+      </div>
+    </div>
+    <div class="wheels-sep"></div>
+    <div class="hud-label">Waterwheels</div>
+    <div class="wheel-row"><span>South Mill</span><span class="wheel-badge" id="wheel-spd-0">0</span></div>
+    <div class="wheel-row"><span>East Mill</span><span class="wheel-badge" id="wheel-spd-1">0</span></div>
+    <div class="twin-bar-wrap" id="twin-bar-wrap"><div class="twin-bar-fill" id="twin-bar-fill"></div></div>
+  </div>
+
+  <div id="hud-top-right" class="hud-pill">
+    <div id="hud-time">00:00.0</div>
+    <button id="mute-btn" class="hud-btn" type="button">SFX On</button>
+    <button id="reset-btn" class="hud-btn" type="button">R Reset</button>
+  </div>
+
+  <div id="hud-golem" class="hud-pill">
+    <div class="hud-label">Golem Tile</div>
+    <div class="coord-row">
+      <span><b>X</b><span id="golem-x">22</span></span>
+      <span><b>Z</b><span id="golem-z">23</span></span>
+    </div>
+  </div>
+
+  <div id="hud-cursor" class="hud-pill">
+    <div class="hud-label">Target Cursor <span id="cursor-xz">(22, 21)</span></div>
+    <div class="cursor-stats">
+      <span class="h-val"><b>H:</b> <span id="cursor-h">3</span></span>
+      <span class="w-val"><b>W:</b> <span id="cursor-w">0</span></span>
+      <span class="f-val"><b>F:</b> <span id="cursor-f">0</span></span>
+    </div>
+    <div class="cursor-hint">[Q] Raise &nbsp;&middot;&nbsp; [E] Lower</div>
+    <div id="cast-bar-wrap"><div id="cast-bar-fill"></div></div>
+  </div>
+</div>
+
+<div id="banners-wrap">
+  <div id="win-banner" class="win-banner">
+    <h2>FIELDS BLOOM</h2>
+    <div id="win-time" class="win-time">Elapsed Time: 00:00.0</div>
+    <div class="win-sub">Press R to Reset Island</div>
+  </div>
+  <div id="wheels-banner" class="win-banner wheels-theme">
+    <h2>TWIN WHEELS TURN</h2>
+    <div id="wheels-time" class="win-time">Elapsed Time: 00:00.0</div>
+    <div class="win-sub">Press R to Reset Island</div>
+  </div>
+</div>
+
+<script src="./assets/_shared/three/build/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // =========================================================================
+  // 1. DETERMINISTIC SEEDED PRNG (no non-deterministic random anywhere)
+  // =========================================================================
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const rngWorld = mulberry32(0x7E11A901);
+  const rngTex = mulberry32(0x509C42D7);
+  const rngParticles = mulberry32(0x31415926);
+
+  // =========================================================================
+  // 2. CONSTANTS & WORLD CONFIG
+  // =========================================================================
+  const N = 48;
+  const TILE_SIZE = 1.0;
+  const LEVEL_H = 0.50;
+  const HALF_OFFSET = (N - 1) * 0.5; // 23.5 -> tile (x,z) centered at (x-23.5, z-23.5)
+  const WATER_TICK_SEC = 0.5;
+  const CAST_WINDUP_SEC = 0.5;
+  const BLOOM_HOLD_SEC = 10.0;
+  const GOLEM_SPEED = 5.0; // tiles per second
+  const MIN_H = 0;
+  const MAX_H = 8;
+
+  const SPRING = { x: 9, z: 12 };
+  const SPRING_RATE = 2; // Deterministic spring output: 2 units/tick so splitting halves flow (1 each) & series drives both wheels at speed 2!
+  const WHEEL_SUSTAIN_SEC = 3.0;
+  const TWIN_HOLD_SEC = 10.0;
+  const SHRINE = { x: 22, z: 24 };
+  const SPAWN = { x: 22.0, z: 24.0, facing: 0.0 }; // 0 = North (-Z)
+
+  // Two waterwheels strictly 6-10 tiles from SPRING (9, 12):
+  //   South Mill: (10, 18) -> dx=+1, dz=+6 (Euclidean 6.08, Manhattan 7)
+  //   East Mill:  (12, 18) -> dx=+3, dz=+6 (Euclidean 6.71, Manhattan 9)
+  const WHEEL_DEFS = [
+    { id: 0, name: 'South Mill', x: 10, z: 18, hut: { x: 9, z: 20, faceYaw: 0.12 } },
+    { id: 1, name: 'East Mill',  x: 12, z: 18, hut: { x: 14, z: 21, faceYaw: -0.08 } },
+  ];
+  const MILL_SEAL = { x: 11, z: 18, initH: 6 };
+  const DAM_SLOTS = [{ x: 38, z: 18 }, { x: 38, z: 19 }];
+
+  // Priority strictly North > East > South > West
+  const DIRS = [
+    [0, -1], // North
+    [1, 0],  // East
+    [0, 1],  // South
+    [-1, 0], // West
+  ];
+
+  // Three marked 2x2 terrace-field plots on separate ledges
+  const PLOT_DEFS = [
+    {
+      id: 0,
+      name: 'West Terrace',
+      tiles: [{ x: 17, z: 21 }, { x: 18, z: 21 }, { x: 17, z: 22 }, { x: 18, z: 22 }],
+      plug: { x: 18, z: 20, initH: 4 },
+      entrySide: 'north',
+    },
+    {
+      id: 1,
+      name: 'Shrine Terrace',
+      tiles: [{ x: 27, z: 21 }, { x: 28, z: 21 }, { x: 27, z: 22 }, { x: 28, z: 22 }],
+      plug: { x: 28, z: 20, initH: 4 },
+      entrySide: 'north',
+    },
+    {
+      id: 2,
+      name: 'Grove Terrace',
+      tiles: [{ x: 34, z: 14 }, { x: 35, z: 14 }, { x: 34, z: 15 }, { x: 35, z: 15 }],
+      plug: { x: 34, z: 17, initH: 4 },
+      entrySide: 'south',
+    },
+  ];
+
+  function idx(x, z) { return z * N + x; }
+  function tileToWorldX(x) { return (x - HALF_OFFSET) * TILE_SIZE; }
+  function tileToWorldZ(z) { return (z - HALF_OFFSET) * TILE_SIZE; }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function isRim(x, z) { return x === 0 || x === N - 1 || z === 0 || z === N - 1; }
+
+  // Tile lookup sets for coloring
+  const plotTileMap = new Int8Array(N * N);
+  plotTileMap.fill(-1);
+  for (let p = 0; p < PLOT_DEFS.length; p++) {
+    for (const t of PLOT_DEFS[p].tiles) {
+      plotTileMap[idx(t.x, t.z)] = p;
+    }
+  }
+  const plugTileMap = new Int8Array(N * N);
+  plugTileMap.fill(-1);
+  for (let p = 0; p < PLOT_DEFS.length; p++) {
+    const pl = PLOT_DEFS[p].plug;
+    plugTileMap[idx(pl.x, pl.z)] = p;
+  }
+
+  // Deterministic riverbed mask strictly for subtle wet-stone ground tinting (NO decorative water)
+  const channelMask = new Uint8Array(N * N);
+  for (let z = 12; z <= 18; z++) {
+    channelMask[idx(9, z)] = 1;
+    channelMask[idx(10, z)] = 1;
+  }
+  channelMask[idx(11, 18)] = 1;
+  channelMask[idx(12, 18)] = 1;
+  channelMask[idx(10, 19)] = 1;
+  channelMask[idx(11, 19)] = 1;
+  channelMask[idx(12, 19)] = 1;
+  for (let x = 13; x <= 47; x++) {
+    channelMask[idx(x, 18)] = 1;
+    channelMask[idx(x, 19)] = 1;
+  }
+  for (let z = 20; z <= 47; z++) channelMask[idx(12, z)] = 1;
+  for (let z = 17; z <= 19; z++) {
+    for (let x = 17; x <= 23; x++) channelMask[idx(x, z)] = 1;
+  }
+  channelMask[idx(34, 16)] = 2;
+
+  function buildInitialHeights() {
+    const hmap = new Int32Array(N * N);
+    const setH = (x, z, v) => {
+      if (x >= 0 && x < N && z >= 0 && z < N) {
+        hmap[idx(x, z)] = clamp(v, MIN_H, MAX_H);
+      }
+    };
+
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        let h = 4;
+        const dnw = Math.hypot(x - 4, z - 4);
+        if (dnw < 6.5) h = 8;
+        else if (dnw < 10.5) h = 7;
+        else if (dnw < 14.5) h = 6;
+        else if (dnw < 18.5) h = 5;
+
+        if (x >= 27) h = Math.min(h, 4);
+        if (x >= 35 && z < 28) h = Math.min(h, 3);
+        if (z >= 32) h = Math.min(h, 3);
+        if (z >= 40) h = Math.min(h, 2);
+        if (x <= 6 && z >= 29) h = 3;
+        if (x <= 4 && z >= 37) h = 2;
+
+        // Scenic eastern mushroom plateau mound
+        if (x >= 37 && z >= 24 && z <= 35) {
+          const dm = Math.hypot(x - 41, z - 29);
+          if (dm < 4.5) h = Math.max(h, 4);
+          if (dm < 2.5) h = Math.max(h, 5);
+        }
+        // Scenic SW cliff knoll
+        if (x >= 4 && x <= 12 && z >= 33 && z <= 42) {
+          const ds = Math.hypot(x - 8, z - 37.5);
+          if (ds < 3.8) h = Math.max(h, 4);
+        }
+        if (isRim(x, z)) h = Math.max(h, 4);
+        setH(x, z, h);
+      }
+    }
+
+    // NW snow-capped peak crags
+    for (let z = 0; z <= 8; z++) {
+      for (let x = 0; x <= 8; x++) {
+        if (x + z <= 10) setH(x, z, 8);
+      }
+    }
+    for (let z = 0; z < 15; z++) {
+      for (let x = 0; x < 15; x++) {
+        if (x + z <= 18) setH(x, z, Math.max(hmap[idx(x, z)], 7));
+      }
+    }
+
+    // Deep glacial NW mill gorge walls = 8 (x=8..13, z=11..20)
+    for (let z = 11; z <= 20; z++) {
+      for (let x = 8; x <= 13; x++) setH(x, z, 8);
+    }
+
+    // Twin-lane snowmelt gorge -> South Mill (10,18) -> East Mill (12,18)
+    for (let z = 12; z <= 18; z++) {
+      setH(9, z, 0);
+      setH(10, z, 0);
+    }
+    setH(11, 18, 0);
+    setH(12, 18, 0);
+    setH(10, 19, 0);
+    setH(11, 19, 0);
+    setH(12, 19, 0);
+
+    // 2-wide East Channel (13..47, 18..19) -> Twin East Rim Waterfall (47, 18..19)!
+    for (let x = 13; x <= 47; x++) {
+      setH(x, 17, 4);
+      setH(x, 20, 4);
+      setH(x, 18, 0);
+      setH(x, 19, 0);
+    }
+    // South overflow chute (12, 20..47) -> South Rim Waterfall (12, 47)!
+    for (let z = 20; z <= 47; z++) {
+      setH(11, z, 4);
+      setH(13, z, 4);
+      setH(12, z, 0);
+    }
+
+    // Central Reflecting Pool (17..23, 17..19) floor=0
+    for (let z = 17; z <= 19; z++) {
+      for (let x = 17; x <= 23; x++) setH(x, z, 0);
+    }
+    for (let x = 17; x <= 23; x++) setH(x, 16, 5);
+
+    // Shrine plateau (20..25, 22..27) floor=3
+    for (let z = 22; z <= 27; z++) {
+      for (let x = 20; x <= 25; x++) setH(x, z, 3);
+    }
+
+    // Three marked 2x2 terrace-field plots (floor=0, 1-tile plug!)
+    // Plot 1: West Terrace (17..18, 21..22), plug (18, 20)=4
+    for (let z = 21; z <= 23; z++) {
+      for (let x = 16; x <= 19; x++) setH(x, z, z === 23 ? 2 : 3);
+    }
+    for (let z = 21; z <= 22; z++) {
+      for (let x = 17; x <= 18; x++) setH(x, z, 0);
+    }
+    setH(17, 20, 4); setH(19, 20, 4); setH(18, 20, 4);
+
+    // Plot 2: Shrine Terrace (27..28, 21..22), plug (28, 20)=4
+    for (let z = 21; z <= 23; z++) {
+      for (let x = 26; x <= 29; x++) setH(x, z, z === 23 ? 2 : 3);
+    }
+    for (let z = 21; z <= 22; z++) {
+      for (let x = 27; x <= 28; x++) setH(x, z, 0);
+    }
+    setH(27, 20, 4); setH(29, 20, 4); setH(28, 20, 4);
+
+    // Plot 3: Grove Terrace (34..35, 14..15), plug (34, 17)=4
+    for (let z = 13; z <= 16; z++) {
+      for (let x = 33; x <= 36; x++) setH(x, z, z === 13 ? 4 : 3);
+    }
+    for (let z = 14; z <= 15; z++) {
+      for (let x = 34; x <= 35; x++) setH(x, z, 0);
+    }
+    setH(33, 16, 3); setH(35, 16, 3); setH(34, 16, 0); setH(34, 17, 4);
+
+    // Raise outer rim walls except waterfalls (47, 18..19) & (12, 47)
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        if (isRim(x, z) && !((x === 47 && (z === 18 || z === 19)) || (x === 12 && z === 47))) {
+          hmap[idx(x, z)] = Math.max(hmap[idx(x, z)], 4);
+        }
+      }
+    }
+    // Keep mill-race walls airtight and give both mill huts clean open mossy yards (h=4)
+    setH(11, 17, 8); setH(12, 17, 8); setH(13, 17, 8);
+    setH(10, 19, 0); setH(11, 19, 0); setH(12, 19, 0); setH(13, 19, 0);
+    setH(8, 20, 4); setH(8, 21, 4); setH(9, 20, 4); setH(9, 21, 4); setH(14, 21, 4);
+
+    // Initial mill-race detour seal: raising (11, 18)=6 chokes flow to 1 lane (both wheels start at speed 1!).
+    // Lowering (11, 18) to 0 opens the twin-lane race so BOTH wheels surge to speed 2!
+    setH(MILL_SEAL.x, MILL_SEAL.z, MILL_SEAL.initH);
+
+    return hmap;
+  }
+
+  // =========================================================================
+  // 3. PROCEDURAL CANVAS TEXTURES
+  // =========================================================================
+  function createStoneCliffTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#9aa09a';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Layered horizontal sedimentary rock strata
+    let y = 0;
+    while (y < 256) {
+      const bandH = 10 + Math.floor(rngTex() * 18);
+      const tone = 112 + Math.floor(rngTex() * 44);
+      const warm = Math.floor(rngTex() * 12) - 4;
+      ctx.fillStyle = `rgb(${tone + warm}, ${tone + Math.floor(warm * 0.4)}, ${tone - 3})`;
+      ctx.fillRect(0, y, 256, bandH);
+      // Darker seam line
+      ctx.fillStyle = `rgba(52, 58, 55, ${0.22 + rngTex() * 0.18})`;
+      ctx.fillRect(0, y + bandH - 2, 256, 2);
+      y += bandH;
+    }
+
+    // Fine pebble grain & vertical weathered cracks
+    for (let i = 0; i < 1200; i++) {
+      const px = rngTex() * 256;
+      const py = rngTex() * 256;
+      const s = 1 + rngTex() * 2.5;
+      const d = rngTex() > 0.5 ? 225 : 42;
+      ctx.fillStyle = `rgba(${d},${d},${d},0.09)`;
+      ctx.fillRect(px, py, s, s);
+    }
+    ctx.strokeStyle = 'rgba(42, 48, 44, 0.28)';
+    for (let i = 0; i < 16; i++) {
+      ctx.lineWidth = 1 + rngTex() * 1.4;
+      ctx.beginPath();
+      let cx = rngTex() * 256;
+      let cy = rngTex() * 220;
+      ctx.moveTo(cx, cy);
+      for (let s = 0; s < 5; s++) {
+        cx += (rngTex() - 0.5) * 14;
+        cy += 8 + rngTex() * 14;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+
+    // Moss lip shading near top edge
+    const grad = ctx.createLinearGradient(0, 0, 0, 56);
+    grad.addColorStop(0, 'rgba(66, 98, 58, 0.42)');
+    grad.addColorStop(1, 'rgba(66, 98, 58, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 56);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createMossTopTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#e5ece2';
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 900; i++) {
+      const px = rngTex() * 256;
+      const py = rngTex() * 256;
+      const r = 3 + rngTex() * 10;
+      const v = rngTex() > 0.48 ? 245 : 196;
+      ctx.fillStyle = `rgba(${v}, ${v + 4}, ${v - 2}, 0.14)`;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Soft stone tile bevel border
+    ctx.strokeStyle = 'rgba(70, 82, 68, 0.22)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 248);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 236, 236);
+
+    const tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createShrineRuneTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7f8b7a';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Subtle concentric carved masonry
+    for (let r = 248; r >= 20; r -= 26) {
+      ctx.beginPath();
+      ctx.arc(256, 256, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(42, 54, 46, 0.55)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    // Radial seams
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(256 + Math.cos(a) * 60, 256 + Math.sin(a) * 60);
+      ctx.lineTo(256 + Math.cos(a) * 246, 256 + Math.sin(a) * 246);
+      ctx.strokeStyle = 'rgba(42, 54, 46, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    // Soft moss patches
+    for (let i = 0; i < 120; i++) {
+      const a = rngTex() * Math.PI * 2;
+      const dist = 80 + rngTex() * 170;
+      const x = 256 + Math.cos(a) * dist;
+      const y = 256 + Math.sin(a) * dist;
+      ctx.fillStyle = `rgba(74, 128, 72, ${0.18 + rngTex() * 0.22})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 8 + rngTex() * 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Glowing rune inlays
+    ctx.strokeStyle = '#67e8f9';
+    ctx.shadowColor = '#2dd4bf';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(256, 256, 178, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(256, 256, 98, 0, Math.PI * 2);
+    ctx.stroke();
+    // Compass ticks
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(256 + Math.cos(a) * 102, 256 + Math.sin(a) * 102);
+      ctx.lineTo(256 + Math.cos(a) * 172, 256 + Math.sin(a) * 172);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createPlugSealTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(253, 211, 108, 0.92)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(22, 22, 212, 212);
+
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+    ctx.fillRect(30, 30, 196, 196);
+
+    // Subtle carve chevron glyph
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.95)';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(76, 98);
+    ctx.lineTo(128, 152);
+    ctx.lineTo(180, 98);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(92, 146);
+    ctx.lineTo(128, 184);
+    ctx.lineTo(164, 146);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // =========================================================================
+  // 4. WEB AUDIO PROCEDURAL SOUND ENGINE
+  // =========================================================================
+  const AudioFX = {
+    ctx: null,
+    master: null,
+    muted: false,
+    noiseBuf: null,
+    windGain: null,
+    unlock() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.48;
+        this.master.connect(this.ctx.destination);
+
+        // Deterministic noise buffer using seeded PRNG
+        const sr = this.ctx.sampleRate;
+        this.noiseBuf = this.ctx.createBuffer(1, sr * 2, sr);
+        const data = this.noiseBuf.getChannelData(0);
+        const nr = mulberry32(0xA0D10001);
+        let last = 0;
+        for (let i = 0; i < data.length; i++) {
+          const w = nr() * 2 - 1;
+          last = (last + 0.04 * w) / 1.04;
+          data[i] = last * 3.0;
+        }
+
+        // Gentle dawn breeze ambience
+        const wind = this.ctx.createBufferSource();
+        wind.buffer = this.noiseBuf;
+        wind.loop = true;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 340;
+        filter.Q.value = 1.4;
+        this.windGain = this.ctx.createGain();
+        this.windGain.gain.value = 0.055;
+        wind.connect(filter);
+        filter.connect(this.windGain);
+        this.windGain.connect(this.master);
+        wind.start();
+      } catch (err) {
+        this.ctx = null;
+      }
+    },
+    setMuted(m) {
+      this.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.48, this.ctx.currentTime, 0.04);
+      }
+    },
+    playStep(inWater) {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      // Heavy stone thud
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(76, t);
+      osc.frequency.exponentialRampToValueAtTime(34, t + 0.12);
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.18);
+
+      // Gravel grit or water splash
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = inWater ? 'bandpass' : 'lowpass';
+      filt.frequency.value = inWater ? 920 : 280;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(inWater ? 0.16 : 0.12, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + (inWater ? 0.22 : 0.11));
+      src.connect(filt);
+      filt.connect(ng);
+      ng.connect(this.master);
+      src.start(t);
+      src.stop(t + 0.24);
+    },
+    playCastWindup(isRaise) {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isRaise ? 130 : 210, t);
+      osc.frequency.exponentialRampToValueAtTime(isRaise ? 260 : 95, t + 0.45);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.5);
+    },
+    playSculptRumble(isRaise, changed) {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = changed ? 175 : 105;
+      if (isRaise) {
+        osc.frequency.setValueAtTime(48, t);
+        osc.frequency.exponentialRampToValueAtTime(86, t + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(38, t + 0.44);
+      } else {
+        osc.frequency.setValueAtTime(92, t);
+        osc.frequency.exponentialRampToValueAtTime(36, t + 0.36);
+      }
+      g.gain.setValueAtTime(changed ? 0.34 : 0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.52);
+
+      // Crumbling earth noise burst
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(isRaise ? 240 : 180, t);
+      filt.Q.value = 0.8;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(changed ? 0.32 : 0.1, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      src.connect(filt);
+      filt.connect(ng);
+      ng.connect(this.master);
+      src.start(t);
+      src.stop(t + 0.44);
+    },
+    playWaterTrickle(wetCount) {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running' || wetCount < 1) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const base = 520 + (wetCount % 5) * 48;
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.28, t + 0.065);
+      g.gain.setValueAtTime(0.025, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    },
+    playBloomChord(isFinalWin) {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const notes = isFinalWin
+        ? [261.63, 329.63, 392.00, 493.88, 523.25, 659.25, 783.99]
+        : [329.63, 392.00, 493.88, 659.25];
+      notes.forEach((freq, i) => {
+        const st = t + i * 0.085;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(isFinalWin ? 0.14 : 0.11, st + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, st + (isFinalWin ? 1.8 : 1.2));
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(st);
+        osc.stop(st + (isFinalWin ? 1.85 : 1.25));
+      });
+    },
+  };
+
+  // =========================================================================
+  // 5. THREE.JS RENDERER, SCENE, LIGHTING, SKY DOME
+  // =========================================================================
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if ('SRGBColorSpace' in THREE) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  else if ('sRGBEncoding' in THREE) renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.14;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe5c7a8);
+  scene.fog = new THREE.FogExp2(0xe6c7aa, 0.0080);
+
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.25, 360);
+  camera.position.set(tileToWorldX(SPAWN.x), 14.5, tileToWorldZ(SPAWN.z) + 14.5);
+
+  // Warm dawn sky dome gradient + glowing rising sun disc
+  const skyGeo = new THREE.SphereGeometry(230, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uSunDir: { value: new THREE.Vector3(0.68, 0.26, -0.68).normalize() },
+      uZenith: { value: new THREE.Color(0x617d9f) },
+      uMid: { value: new THREE.Color(0xc9b4b8) },
+      uHorizon: { value: new THREE.Color(0xf6be8e) },
+      uLower: { value: new THREE.Color(0xeed3bd) },
+      uSunColor: { value: new THREE.Color(0xfff1c9) },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 uSunDir, uZenith, uMid, uHorizon, uLower, uSunColor;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 col;
+        if (h >= 0.0) {
+          float t1 = smoothstep(0.0, 0.28, h);
+          float t2 = smoothstep(0.22, 0.85, h);
+          col = mix(uHorizon, uMid, t1);
+          col = mix(col, uZenith, t2);
+        } else {
+          col = mix(uHorizon, uLower, smoothstep(0.0, -0.35, h));
+        }
+        float sunAmt = max(dot(d, uSunDir), 0.0);
+        col += uSunColor * pow(sunAmt, 14.0) * 0.34;
+        col += vec3(1.0, 0.96, 0.86) * smoothstep(0.994, 0.9992, sunAmt) * 1.1;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Dawn lighting rig — bright warm sun + soft mossy sky fill so vertical stone reads richly!
+  const hemiLight = new THREE.HemisphereLight(0xfff1dc, 0x5c7c66, 1.16);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xffdaa8, 1.78);
+  sunLight.position.set(42, 36, -18);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 6;
+  sunLight.shadow.camera.far = 130;
+  sunLight.shadow.camera.left = -30;
+  sunLight.shadow.camera.right = 30;
+  sunLight.shadow.camera.top = 30;
+  sunLight.shadow.camera.bottom = -30;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.04;
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0xb8d4e8, 0.90);
+  fillLight.position.set(-22, 22, 34);
+  scene.add(fillLight);
+
+  const springLight = new THREE.PointLight(0x67e8f9, 1.35, 10.5, 1.5);
+  springLight.position.set(tileToWorldX(SPRING.x), 2.8, tileToWorldZ(SPRING.z));
+  scene.add(springLight);
+
+  const shrineLight = new THREE.PointLight(0x5eead4, 1.2, 9.5, 1.6);
+  shrineLight.position.set(tileToWorldX(SHRINE.x), 3 * LEVEL_H + 1.8, tileToWorldZ(SHRINE.z));
+  scene.add(shrineLight);
+
+  // Shared materials
+  const stoneCliffTex = createStoneCliffTexture();
+  const mossTopTex = createMossTopTexture();
+  const shrineRuneTex = createShrineRuneTexture();
+  const plugSealTex = createPlugSealTexture();
+
+  // =========================================================================
+  // 6. FLOATING ISLAND UNDERSIDE, DISTANT ISLETS & SEA OF CLOUDS
+  // =========================================================================
+  const cliffUnderMat = new THREE.MeshStandardMaterial({
+    color: 0xa49f94, map: stoneCliffTex, roughness: 0.90, metalness: 0.03, flatShading: true,
+  });
+  const cliffDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x808783, roughness: 0.92, metalness: 0.02, flatShading: true,
+  });
+
+  // Base collar right below the 48x48 stepped grid
+  const islandBase = new THREE.Mesh(new THREE.BoxGeometry(48.3, 2.6, 48.3), cliffUnderMat);
+  islandBase.position.set(0, -1.9, 0);
+  islandBase.receiveShadow = true;
+  scene.add(islandBase);
+
+  // Tapered rocky floating underside spires
+  const underGroup = new THREE.Group();
+  const rootCoreGeo = new THREE.ConeGeometry(28.5, 19.5, 9, 3);
+  rootCoreGeo.rotateX(Math.PI);
+  const rcPos = rootCoreGeo.attributes.position;
+  for (let i = 0; i < rcPos.count; i++) {
+    const vx = rcPos.getX(i), vy = rcPos.getY(i), vz = rcPos.getZ(i);
+    const n = Math.sin(vx * 0.22 + vz * 0.17) * 2.1 + Math.cos(vy * 0.35 + vx * 0.13) * 1.4;
+    if (vy < 8.5) {
+      rcPos.setX(i, vx * 1.02 + n * 0.45);
+      rcPos.setZ(i, vz * 1.02 + n * 0.45);
+    }
+  }
+  rootCoreGeo.computeVertexNormals();
+  const rootCore = new THREE.Mesh(rootCoreGeo, cliffDarkMat);
+  rootCore.position.set(0, -12.2, 0);
+  underGroup.add(rootCore);
+
+  // Secondary hanging stalactite buttresses around the floating rim
+  for (let i = 0; i < 20; i++) {
+    const ang = (i / 20) * Math.PI * 2 + (rngWorld() - 0.5) * 0.18;
+    const rad = 16 + rngWorld() * 9.5;
+    const h = 7 + rngWorld() * 9.5;
+    const w = 3.2 + rngWorld() * 4.5;
+    const g = new THREE.ConeGeometry(w, h, 6);
+    g.rotateX(Math.PI);
+    const m = new THREE.Mesh(g, i % 2 === 0 ? cliffUnderMat : cliffDarkMat);
+    m.position.set(Math.cos(ang) * rad, -2.5 - h * 0.42, Math.sin(ang) * rad);
+    m.rotation.y = rngWorld() * Math.PI;
+    underGroup.add(m);
+  }
+  // Subtle hanging roots / vines along the south/east/west rims
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x3b6240, roughness: 0.9 });
+  for (let i = 0; i < 38; i++) {
+    const side = i % 4;
+    let vx = 0, vz = 0;
+    const along = (rngWorld() - 0.5) * 44;
+    if (side === 0) { vx = along; vz = 24.25; }
+    else if (side === 1) { vx = 24.25; vz = along; }
+    else if (side === 2) { vx = along; vz = -24.25; }
+    else { vx = -24.25; vz = along; }
+    const len = 1.6 + rngWorld() * 3.8;
+    const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.025, len, 5), vineMat);
+    vine.position.set(vx, -0.5 - len * 0.5 + rngWorld() * 1.4, vz);
+    underGroup.add(vine);
+  }
+  scene.add(underGroup);
+
+  // Distant floating monolith islets drifting on the flanks in warm dawn mist
+  const islets = [];
+  const isletMossMat = new THREE.MeshStandardMaterial({ color: 0x6e9c63, roughness: 0.88, flatShading: true });
+  const isletRockMat = new THREE.MeshStandardMaterial({ color: 0xa9a295, roughness: 0.90, flatShading: true });
+  const isletAngles = [-0.42, -0.88, 0.35, 0.92, 2.25, 2.75, -2.55];
+  for (let i = 0; i < isletAngles.length; i++) {
+    const ang = isletAngles[i];
+    const dist = 42 + (i % 3) * 9.5 + rngWorld() * 5;
+    const g = new THREE.Group();
+    const r = 2.6 + rngWorld() * 2.6;
+    const h = 4.2 + rngWorld() * 4.5;
+    const body = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), isletRockMat);
+    body.rotation.x = Math.PI;
+    body.position.y = -h * 0.5;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 0.92, 0.72, 8), isletMossMat);
+    cap.position.y = 0.25;
+    g.add(body, cap);
+    if (i % 2 === 0) {
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({
+        color: 0x99f6e4, emissive: 0x2dd4bf, emissiveIntensity: 0.65, roughness: 0.3,
+      }));
+      spire.position.set(0, 1.35, 0);
+      spire.scale.set(0.8, 1.65, 0.8);
+      g.add(spire);
+    }
+    const baseY = -2.2 + (rngWorld() - 0.4) * 5.2;
+    g.position.set(Math.cos(ang) * dist, baseY, Math.sin(ang) * dist);
+    scene.add(g);
+    islets.push({ group: g, baseY, phase: rngWorld() * Math.PI * 2 });
+  }
+
+  // Sea of Clouds (animated drifting multi-layered stylized puffs + misty veil)
+  const CLOUD_COUNT = 150;
+  const cloudGeo = new THREE.IcosahedronGeometry(1, 1);
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xfff5e8, roughness: 0.96, metalness: 0.0,
+    emissive: 0x7e666a, emissiveIntensity: 0.24, flatShading: true,
+  });
+  const cloudMesh = new THREE.InstancedMesh(cloudGeo, cloudMat, CLOUD_COUNT);
+  const cloudData = [];
+  const dummy = new THREE.Object3D();
+  const cCol = new THREE.Color();
+  for (let i = 0; i < CLOUD_COUNT; i++) {
+    const layer = i % 3;
+    const cx = (rngWorld() - 0.5) * 190;
+    const cz = (rngWorld() - 0.5) * 190;
+    const cy = layer === 0 ? -7.2 - rngWorld() * 2.2 : (layer === 1 ? -11.4 - rngWorld() * 2.8 : -16.2 - rngWorld() * 2.6);
+    const sx = 6.5 + rngWorld() * 9.5;
+    const sy = 1.6 + rngWorld() * 2.1;
+    const sz = 5.5 + rngWorld() * 8.5;
+    const speed = 0.22 + rngWorld() * 0.32 + layer * 0.08;
+    const rotY = rngWorld() * Math.PI * 2;
+    cloudData.push({ cx, cy, cz, sx, sy, sz, speed, rotY, phase: rngWorld() * Math.PI * 2 });
+    if (layer === 0) cCol.setHex(0xfce7d2);
+    else if (layer === 1) cCol.setHex(0xf1d6ca);
+    else cCol.setHex(0xd6c2cb);
+    cloudMesh.setColorAt(i, cCol);
+  }
+  cloudMesh.instanceColor.needsUpdate = true;
+  scene.add(cloudMesh);
+
+  const cloudVeil = new THREE.Mesh(
+    new THREE.PlaneGeometry(360, 360),
+    new THREE.MeshBasicMaterial({ color: 0xeed4bf, transparent: true, opacity: 0.52 })
+  );
+  cloudVeil.rotation.x = -Math.PI * 0.5;
+  cloudVeil.position.y = -12.6;
+  scene.add(cloudVeil);
+
+  // =========================================================================
+  // 7. TERRAIN 48x48 INSTANCED STEPPED TERRACES
+  // =========================================================================
+  const heights = buildInitialHeights();
+  const water = new Int32Array(N * N);
+  const flowRates = new Int32Array(N * N); // Units transferred OUT of each tile on last completed tick (0, 1, or 2)
+  const tileVisualH = new Float32Array(N * N);
+  const tileVelH = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) tileVisualH[i] = heights[i];
+
+  // Cached frozen snapshot rows for zero-GC read-only state export
+  let heightsDirty = true;
+  let cachedHeights2D = null;
+  let waterDirty = true;
+
+  // Deterministic per-tile subtle variation
+  const tileNoise = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) tileNoise[i] = rngWorld();
+
+  const bodyGeo = new THREE.BoxGeometry(1.001, 1.0, 1.001);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: stoneCliffTex, roughness: 0.90, metalness: 0.04,
+  });
+  const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, N * N);
+  bodyInst.castShadow = true;
+  bodyInst.receiveShadow = true;
+
+  const capGeo = new THREE.BoxGeometry(0.996, 0.14, 0.996);
+  const capMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, map: mossTopTex, roughness: 0.84, metalness: 0.02,
+  });
+  const capInst = new THREE.InstancedMesh(capGeo, capMat, N * N);
+  capInst.castShadow = false;
+  capInst.receiveShadow = true;
+
+  scene.add(bodyInst, capInst);
+
+  const tmpColor = new THREE.Color();
+  const tmpColor2 = new THREE.Color();
+
+  function computeTileTopColor(x, z, out) {
+    const i = idx(x, z);
+    const h = heights[i];
+    const n = tileNoise[i];
+    const plotId = plotTileMap[i];
+    const plugId = plugTileMap[i];
+    const isWet = water[i] >= 1;
+
+    if (plotId !== -1) {
+      const bloomT = plots[plotId].bloomVisual; // 0 = withered, 1 = bloomed
+      tmpColor2.setRGB(0.68 + n * 0.08, 0.51 + n * 0.06, 0.27 + n * 0.05); // dry ochre earth
+      out.setRGB(0.24 + n * 0.05, 0.67 + n * 0.08, 0.30 + n * 0.06); // lush emerald green
+      out.lerp(tmpColor2, 1.0 - bloomT);
+      if (isWet) out.multiplyScalar(0.84);
+      return out;
+    }
+
+    if (plugId !== -1 && heights[i] >= PLOT_DEFS[plugId].plug.initH) {
+      // Unopened earthen seal plug — warm terracotta clay stands out clearly!
+      out.setRGB(0.76 + n * 0.06, 0.52 + n * 0.05, 0.30 + n * 0.04);
+      return out;
+    }
+    if (x === MILL_SEAL.x && z === MILL_SEAL.z && heights[i] >= 1) {
+      // Unopened twin-lane mill-race sluice seal!
+      out.setRGB(0.84 + n * 0.05, 0.56 + n * 0.04, 0.28 + n * 0.04);
+      return out;
+    }
+
+    // Snow-capped NW peak
+    if ((h >= 7 && x + z <= 18) || (h >= 8 && x <= 12 && z <= 12)) {
+      out.setRGB(0.87 + n * 0.08, 0.92 + n * 0.05, 0.96 + n * 0.03);
+      return out;
+    }
+    if (h === 6 && x + z <= 18) {
+      out.setRGB(0.70 + n * 0.08, 0.78 + n * 0.08, 0.76 + n * 0.06);
+      return out;
+    }
+
+    // Riverbed & pool floor
+    if (channelMask[i] > 0) {
+      if (isWet) out.setRGB(0.27 + n * 0.05, 0.42 + n * 0.06, 0.42 + n * 0.05);
+      else out.setRGB(0.41 + n * 0.06, 0.49 + n * 0.05, 0.44 + n * 0.05);
+      return out;
+    }
+
+    // Shrine warm temple stone tiles
+    if (Math.abs(x - SHRINE.x) <= 2 && Math.abs(z - SHRINE.z) <= 2) {
+      out.setRGB(0.58 + n * 0.07, 0.64 + n * 0.07, 0.54 + n * 0.05);
+      return out;
+    }
+
+    // Soft mossy dawn greens keyed gently to elevation
+    const elevT = h / 8;
+    const r = 0.32 + elevT * 0.14 + (n - 0.5) * 0.09;
+    const g = 0.50 + elevT * 0.10 + (n - 0.5) * 0.11;
+    const b = 0.28 + elevT * 0.08 + (n - 0.5) * 0.06;
+    out.setRGB(r, g, b);
+    if (isWet) out.multiplyScalar(0.78);
+    return out;
+  }
+
+  function updateTileInstance(i, x, z) {
+    const vh = tileVisualH[i];
+    const topY = vh * LEVEL_H;
+    const bottomY = -1.2;
+    const capH = 0.14;
+    const bodyTop = Math.max(bottomY + 0.08, topY - capH);
+    const bodyH = bodyTop - bottomY;
+    const wx = tileToWorldX(x);
+    const wz = tileToWorldZ(z);
+
+    dummy.position.set(wx, bottomY + bodyH * 0.5, wz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, bodyH, 1);
+    dummy.updateMatrix();
+    bodyInst.setMatrixAt(i, dummy.matrix);
+
+    const n = tileNoise[i];
+    const stoneTone = 0.78 + n * 0.18 + (heights[i] * 0.015);
+    tmpColor.setRGB(stoneTone * 0.94, stoneTone * 0.96, stoneTone * 0.91);
+    bodyInst.setColorAt(i, tmpColor);
+
+    dummy.position.set(wx, topY - capH * 0.5, wz);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    capInst.setMatrixAt(i, dummy.matrix);
+
+    computeTileTopColor(x, z, tmpColor);
+    capInst.setColorAt(i, tmpColor);
+  }
+
+  // Forward-declared plots array (populated below)
+  const plots = PLOT_DEFS.map(def => ({
+    ...def,
+    bloomed: false,
+    wetTimer: 0,
+    bloomVisual: 0,
+    group: null,
+    witheredMeshes: [],
+    bloomMeshes: [],
+    progressMesh: null,
+    beaconGlow: null,
+  }));
+
+  function rebuildAllTerrainInstances() {
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        updateTileInstance(idx(x, z), x, z);
+      }
+    }
+    bodyInst.instanceMatrix.needsUpdate = true;
+    bodyInst.instanceColor.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceColor.needsUpdate = true;
+  }
+
+  // Subtle decorative grass tufts & pebbles (follow tile top Y when sculpted!)
+  const grassSpots = [];
+  for (let z = 1; z < N - 1; z++) {
+    for (let x = 1; x < N - 1; x++) {
+      const i = idx(x, z);
+      if (channelMask[i] > 0) continue;
+      if (plotTileMap[i] !== -1 || plugTileMap[i] !== -1) continue;
+      if (Math.abs(x - SHRINE.x) <= 2 && Math.abs(z - SHRINE.z) <= 2) continue;
+      if (heights[i] >= 7 && x + z <= 18) continue;
+      const r = rngWorld();
+      if (r < 0.24) {
+        grassSpots.push({
+          x, z,
+          ox: (rngWorld() - 0.5) * 0.62,
+          oz: (rngWorld() - 0.5) * 0.62,
+          sc: 0.72 + rngWorld() * 0.55,
+          ry: rngWorld() * Math.PI * 2,
+          tone: rngWorld(),
+        });
+      }
+    }
+  }
+  const grassGeo = new THREE.ConeGeometry(0.11, 0.34, 4);
+  grassGeo.translate(0, 0.17, 0);
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true });
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassSpots.length);
+  for (let k = 0; k < grassSpots.length; k++) {
+    const s = grassSpots[k];
+    tmpColor.setRGB(0.32 + s.tone * 0.12, 0.56 + s.tone * 0.18, 0.28 + s.tone * 0.08);
+    grassInst.setColorAt(k, tmpColor);
+  }
+  grassInst.instanceColor.needsUpdate = true;
+  scene.add(grassInst);
+
+  function syncGrassInstances() {
+    for (let k = 0; k < grassSpots.length; k++) {
+      const s = grassSpots[k];
+      const i = idx(s.x, s.z);
+      if (water[i] >= 1) {
+        dummy.scale.set(0, 0, 0);
+        dummy.position.set(0, -50, 0);
+      } else {
+        dummy.position.set(tileToWorldX(s.x) + s.ox, tileVisualH[i] * LEVEL_H, tileToWorldZ(s.z) + s.oz);
+        dummy.rotation.set(0, s.ry, 0);
+        dummy.scale.set(s.sc, s.sc, s.sc);
+      }
+      dummy.updateMatrix();
+      grassInst.setMatrixAt(k, dummy.matrix);
+    }
+    grassInst.instanceMatrix.needsUpdate = true;
+  }
+
+  // =========================================================================
+  // 8. LANDMARKS (NW Peak, Spring Arch, Mossy Shrine, Giant Mushroom Pillars, Plots, Seals)
+  // =========================================================================
+  const solidColliders = []; // { x, z, r } in world units
+
+  // 8a. Snow-capped Peak in NW corner (sculpted rugged faceted alpine ridges + thick snow caps!)
+  const peakRockMat = new THREE.MeshStandardMaterial({
+    color: 0xaab1b0, map: stoneCliffTex, roughness: 0.88, flatShading: true,
+  });
+  const snowMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f9fd, emissive: 0x1e2c3a, emissiveIntensity: 0.08, roughness: 0.70, metalness: 0.04, flatShading: true,
+  });
+
+  function addSnowCrag(gx, gz, radius, height, rotY) {
+    const baseY = 8 * LEVEL_H;
+    const g = new THREE.Group();
+
+    const rGeo = new THREE.ConeGeometry(radius, height, 8, 3);
+    const rp = rGeo.attributes.position;
+    for (let i = 0; i < rp.count; i++) {
+      const vx = rp.getX(i), vy = rp.getY(i), vz = rp.getZ(i);
+      const t = 1 - (vy + height * 0.5) / height;
+      const ridge = 1 + 0.16 * Math.sin(Math.atan2(vz, vx) * 4 + rotY * 2) * t;
+      rp.setX(i, vx * ridge);
+      rp.setZ(i, vz * ridge);
+    }
+    rGeo.computeVertexNormals();
+    const rock = new THREE.Mesh(rGeo, peakRockMat);
+    rock.position.y = height * 0.5 - 0.5;
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    g.add(rock);
+
+    const capH = height * 0.52;
+    const cGeo = new THREE.ConeGeometry(radius * 0.57, capH, 8, 2);
+    const cp = cGeo.attributes.position;
+    for (let i = 0; i < cp.count; i++) {
+      const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      const skirt = vy < 0 ? Math.sin(ang * 3 + rotY) * 0.42 : 0;
+      cp.setY(i, vy + skirt);
+      cp.setX(i, vx * (1 + 0.10 * Math.cos(ang * 4 + rotY)));
+      cp.setZ(i, vz * (1 + 0.10 * Math.cos(ang * 4 + rotY)));
+    }
+    cGeo.computeVertexNormals();
+    const cap = new THREE.Mesh(cGeo, snowMat);
+    cap.position.y = height - capH * 0.5 - 0.44;
+    cap.castShadow = true;
+    g.add(cap);
+
+    g.rotation.y = rotY;
+    g.position.set(tileToWorldX(gx), baseY, tileToWorldZ(gz));
+    scene.add(g);
+    solidColliders.push({ x: tileToWorldX(gx), z: tileToWorldZ(gz), r: radius * 0.52 });
+  }
+  addSnowCrag(2.2, 2.2, 4.4, 9.6, 0.4);
+  addSnowCrag(5.4, 2.5, 3.0, 6.4, 1.2);
+  addSnowCrag(2.4, 5.6, 3.2, 6.8, 2.1);
+  addSnowCrag(4.8, 5.0, 2.4, 4.9, 0.9);
+  addSnowCrag(0.8, 7.2, 2.2, 4.6, 2.8);
+  addSnowCrag(7.4, 0.8, 2.1, 4.4, 0.2);
+
+  // Meltwater Spring Arch at (9, 12) foot of the peak (no fake water!)
+  const springArch = new THREE.Group();
+  const spRockMat = new THREE.MeshStandardMaterial({ color: 0x8e9d9b, roughness: 0.86, flatShading: true });
+  const runeGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.4, roughness: 0.2,
+  });
+  const archLeft = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.65, 0.5), spRockMat);
+  archLeft.position.set(-0.62, 0.82, -0.35);
+  const archRight = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.65, 0.5), spRockMat);
+  archRight.position.set(0.62, 0.82, -0.35);
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 0.58), spRockMat);
+  archTop.position.set(0, 1.72, -0.35);
+  const archRune = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.62), runeGlowMat);
+  archRune.position.set(0, 1.72, -0.35);
+  const archSnow = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.5), snowMat);
+  archSnow.position.set(0, 1.98, -0.35);
+  archLeft.castShadow = true; archRight.castShadow = true; archTop.castShadow = true;
+  springArch.add(archLeft, archRight, archTop, archRune, archSnow);
+  // Spring arch facing South along the twin snowmelt gorge
+  springArch.rotation.y = 0;
+  springArch.position.set(tileToWorldX(SPRING.x), 1.6, tileToWorldZ(SPRING.z) - 0.38);
+  scene.add(springArch);
+
+  // 8b. Mossy Stone Shrine at (22, 23) — flush low altar disc so cursor frame stays 100% visible above it!
+  const shrineGroup = new THREE.Group();
+  const shrineDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.45, 2.60, 0.06, 24),
+    new THREE.MeshStandardMaterial({ map: shrineRuneTex, roughness: 0.78, metalness: 0.08 })
+  );
+  shrineDisc.position.y = 0.005;
+  shrineDisc.receiveShadow = true;
+  shrineGroup.add(shrineDisc);
+
+  const shrineGlowRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.76, 0.045, 10, 48),
+    new THREE.MeshStandardMaterial({ color: 0x99f6e4, emissive: 0x2dd4bf, emissiveIntensity: 1.15, roughness: 0.25 })
+  );
+  shrineGlowRing.rotation.x = Math.PI * 0.5;
+  shrineGlowRing.position.y = 0.042;
+  shrineGroup.add(shrineGlowRing);
+
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb2b9ab, map: stoneCliffTex, roughness: 0.88, flatShading: true });
+  const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x5c9652, roughness: 0.86, flatShading: true });
+  // Place 4 weathered pillars on the diagonal corners outside the camera sightline
+  const shrinePillarData = [
+    [-2.15, -2.15, 2.75, true],
+    [2.15, -2.15, 2.25, true],
+    [-2.35, 1.95, 1.35, false],
+    [2.35, 1.95, 1.55, false],
+  ];
+  for (const [px, pz, ph, hasCrystal] of shrinePillarData) {
+    const pg = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.28, 0.68), pillarMat);
+    base.position.y = 0.14;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, ph, 6), pillarMat);
+    shaft.position.y = ph * 0.5 + 0.14;
+    shaft.castShadow = true; shaft.receiveShadow = true;
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.54), runeGlowMat);
+    seam.position.y = Math.min(ph * 0.65, 1.15);
+    const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), mossCapMat);
+    moss.scale.set(1.1, 0.45, 1.1);
+    moss.position.set(0.06, ph + 0.14, 0.04);
+    pg.add(base, shaft, seam, moss);
+    if (hasCrystal) {
+      const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), runeGlowMat);
+      crys.scale.set(0.75, 1.55, 0.75);
+      crys.position.y = ph + 0.58;
+      pg.add(crys);
+    }
+    pg.position.set(px, 0, pz);
+    shrineGroup.add(pg);
+    solidColliders.push({ x: tileToWorldX(SHRINE.x) + px, z: tileToWorldZ(SHRINE.z) + pz, r: 0.42 });
+  }
+  shrineGroup.position.set(tileToWorldX(SHRINE.x), 3 * LEVEL_H, tileToWorldZ(SHRINE.z));
+  scene.add(shrineGroup);
+
+  // 8c. Giant Mushroom-Shaped Rock Pillars Cluster (warm weathered travertine/limestone!)
+  const mushroomCapMat = new THREE.MeshStandardMaterial({
+    color: 0xcabaa5, map: stoneCliffTex, roughness: 0.88, flatShading: true,
+  });
+  const mushroomStemMat = new THREE.MeshStandardMaterial({
+    color: 0xb7b1a4, map: stoneCliffTex, roughness: 0.90, flatShading: true,
+  });
+
+  function buildMushroomPillar(gx, gz, stemH, stemR, capR, capH) {
+    const baseY = heights[idx(Math.round(gx), Math.round(gz))] * LEVEL_H;
+    const g = new THREE.Group();
+
+    // Sculpted fluted stem via LatheGeometry
+    const stemPts = [
+      new THREE.Vector2(0.01, -0.4),
+      new THREE.Vector2(stemR * 1.34, -0.4),
+      new THREE.Vector2(stemR * 1.04, stemH * 0.22),
+      new THREE.Vector2(stemR * 0.78, stemH * 0.58),
+      new THREE.Vector2(stemR * 0.95, stemH * 0.90),
+      new THREE.Vector2(stemR * 1.28, stemH),
+      new THREE.Vector2(0.01, stemH),
+    ];
+    const stem = new THREE.Mesh(new THREE.LatheGeometry(stemPts, 10), mushroomStemMat);
+    stem.castShadow = true; stem.receiveShadow = true;
+    g.add(stem);
+
+    // Subtle carved stone collar & faint glowing rune ring
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(stemR * 0.82, 0.055, 6, 18), runeGlowMat);
+    ring.rotation.x = Math.PI * 0.5;
+    ring.position.y = stemH * 0.55;
+    g.add(ring);
+
+    // Wide overhanging sculpted mushroom rock cap
+    const capPts = [
+      new THREE.Vector2(0.01, stemH - 0.12),
+      new THREE.Vector2(capR * 0.90, stemH - 0.04),
+      new THREE.Vector2(capR * 1.06, stemH + capH * 0.28),
+      new THREE.Vector2(capR * 0.96, stemH + capH * 0.68),
+      new THREE.Vector2(capR * 0.56, stemH + capH * 0.96),
+      new THREE.Vector2(0.01, stemH + capH),
+    ];
+    const cap = new THREE.Mesh(new THREE.LatheGeometry(capPts, 12), mushroomCapMat);
+    cap.castShadow = true; cap.receiveShadow = true;
+    g.add(cap);
+
+    // Irregular organic moss cushions draped over the stone cap
+    const centerMoss = new THREE.Mesh(new THREE.DodecahedronGeometry(capR * 0.62, 1), mossCapMat);
+    centerMoss.scale.set(1.18, 0.26, 1.12);
+    centerMoss.position.y = stemH + capH * 0.88;
+    centerMoss.castShadow = true; centerMoss.receiveShadow = true;
+    g.add(centerMoss);
+    for (let m = 0; m < 6; m++) {
+      const ma = (m / 6) * Math.PI * 2 + rngWorld() * 0.3;
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(capR * (0.34 + rngWorld() * 0.14), 0), mossCapMat);
+      puff.scale.set(1.25, 0.34, 1.1);
+      puff.position.set(Math.cos(ma) * capR * 0.56, stemH + capH * (0.64 + rngWorld() * 0.14), Math.sin(ma) * capR * 0.56);
+      puff.castShadow = true;
+      g.add(puff);
+    }
+
+    // Hanging moss vine curtains around overhang
+    for (let v = 0; v < 6; v++) {
+      const va = (v / 6) * Math.PI * 2 + rngWorld() * 0.4;
+      const vl = 0.75 + rngWorld() * 1.2;
+      const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.02, vl, 4), vineMat);
+      vine.position.set(Math.cos(va) * capR * 0.90, stemH - vl * 0.42, Math.sin(va) * capR * 0.90);
+      g.add(vine);
+    }
+
+    g.position.set(tileToWorldX(gx), baseY, tileToWorldZ(gz));
+    scene.add(g);
+    solidColliders.push({ x: tileToWorldX(gx), z: tileToWorldZ(gz), r: stemR * 1.05 });
+  }
+
+  // Primary eastern & northeastern giant mushroom rock pillar grove
+  buildMushroomPillar(39, 9, 5.2, 0.88, 2.55, 1.35);
+  buildMushroomPillar(42, 12, 3.6, 0.65, 1.85, 0.95);
+  buildMushroomPillar(36, 6, 4.1, 0.72, 2.05, 1.08);
+  buildMushroomPillar(41, 27, 4.8, 0.82, 2.40, 1.25);
+  buildMushroomPillar(44, 30, 3.0, 0.56, 1.60, 0.88);
+  buildMushroomPillar(38, 32, 3.4, 0.62, 1.75, 0.92);
+  // Two smaller sentinel pillars on the SW overlook
+  buildMushroomPillar(7, 36, 3.2, 0.58, 1.72, 0.90);
+  buildMushroomPillar(10, 39, 2.3, 0.44, 1.30, 0.72);
+
+  // 8d. Three Plot Earthen Seals + Mill-Race Sluice Seal + Dam Slot Hints
+  const plugMarkers = [];
+  for (let p = 0; p < PLOT_DEFS.length; p++) {
+    const pl = PLOT_DEFS[p].plug;
+    const mat = new THREE.MeshBasicMaterial({
+      map: plugSealTex, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.position.set(tileToWorldX(pl.x), pl.initH * LEVEL_H + 0.035, tileToWorldZ(pl.z));
+    scene.add(mesh);
+    plugMarkers.push({ plotId: p, x: pl.x, z: pl.z, initH: pl.initH, mesh, isDam: false });
+  }
+  // Mill-race seal chevron on (11, 18) — lowering this to 0 unleashes BOTH wheels to speed 2!
+  {
+    const mat = new THREE.MeshBasicMaterial({
+      map: plugSealTex, color: 0xffe599, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.position.set(tileToWorldX(MILL_SEAL.x), MILL_SEAL.initH * LEVEL_H + 0.04, tileToWorldZ(MILL_SEAL.z));
+    scene.add(mesh);
+    plugMarkers.push({ plotId: 10, x: MILL_SEAL.x, z: MILL_SEAL.z, initH: 1, mesh, isDam: false });
+  }
+  // Subtle raise-to-dam marker ring on East Channel tail (38, 18..19) for flooding all 3 C1 plots
+  for (const ds of DAM_SLOTS) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xfde68a, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 4), mat);
+    mesh.rotation.x = -Math.PI * 0.5;
+    mesh.rotation.z = Math.PI * 0.25;
+    mesh.position.set(tileToWorldX(ds.x), 0.12, tileToWorldZ(ds.z));
+    scene.add(mesh);
+    plugMarkers.push({ plotId: 20, x: ds.x, z: ds.z, initH: 1, mesh, isDam: true });
+  }
+
+  // 8d-ii. C2 WATERWHEELS & STONE MILL HUTS
+  const wheelWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c5333, roughness: 0.88, flatShading: true });
+  const wheelTrimMat = new THREE.MeshStandardMaterial({ color: 0x454d4e, roughness: 0.62, metalness: 0.45, flatShading: true });
+  const millStoneMat = new THREE.MeshStandardMaterial({ color: 0xb2aea0, map: stoneCliffTex, roughness: 0.90, flatShading: true });
+  const millRoofMat = new THREE.MeshStandardMaterial({ color: 0x4a6b48, roughness: 0.86, flatShading: true });
+  const grindStoneMat = new THREE.MeshStandardMaterial({ color: 0xd0cbb8, roughness: 0.82, flatShading: true });
+
+  const wheels = WHEEL_DEFS.map(def => {
+    const wx = tileToWorldX(def.x);
+    const wz = tileToWorldZ(def.z);
+    // Axle elevated above channel floor so lower paddles dip cleanly into flowing water & hub stays legible
+    const hubY = def.id === 0 ? 2.45 : 1.95;
+    const wheelR = 1.18;
+
+    const frameGroup = new THREE.Group();
+    // Sturdy stone A-frame piers flanking north & south of the tile channel
+    for (const sz of [-0.58, 0.58]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.46, hubY + 0.55, 0.24), millStoneMat);
+      pier.position.set(0, (hubY + 0.55) * 0.5 - 0.1, sz);
+      pier.castShadow = true; pier.receiveShadow = true;
+      frameGroup.add(pier);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 0.32), wheelTrimMat);
+      cap.position.set(0, hubY + 0.08, sz);
+      frameGroup.add(cap);
+    }
+    // Cross axle beam spanning N-S through hub
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.48, 8), wheelTrimMat);
+    axle.rotation.x = Math.PI * 0.5;
+    axle.position.y = hubY;
+    axle.castShadow = true;
+    frameGroup.add(axle);
+
+    // Spinning wheel rotor (hub + twin rim rings + 8 spokes + 8 distinct paddles!)
+    const rotor = new THREE.Group();
+    rotor.position.y = hubY;
+
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.88, 8), wheelWoodMat);
+    hub.rotation.x = Math.PI * 0.5;
+    hub.castShadow = true;
+    rotor.add(hub);
+
+    const hubBand = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.14, 8), wheelTrimMat);
+    hubBand.rotation.x = Math.PI * 0.5;
+    rotor.add(hubBand);
+
+    for (const rz of [-0.34, 0.34]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelR, 0.08, 7, 20), wheelWoodMat);
+      rim.position.z = rz;
+      rim.castShadow = true;
+      rotor.add(rim);
+    }
+
+    const PADDLE_COUNT = 8;
+    for (let k = 0; k < PADDLE_COUNT; k++) {
+      const ang = (k / PADDLE_COUNT) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.10, wheelR * 2.0, 0.10), wheelWoodMat);
+      spoke.rotation.z = ang;
+      spoke.position.z = (k % 2 === 0 ? -0.32 : 0.32);
+      rotor.add(spoke);
+
+      // Wide sculpted paddle blade mounted around the outer rim
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.82), k % 2 === 0 ? wheelWoodMat : wheelTrimMat);
+      blade.position.set(Math.cos(ang) * (wheelR + 0.08), Math.sin(ang) * (wheelR + 0.08), 0);
+      blade.rotation.z = ang;
+      blade.castShadow = true;
+      rotor.add(blade);
+    }
+
+    frameGroup.add(rotor);
+    frameGroup.position.set(wx, 0, wz);
+    scene.add(frameGroup);
+
+    // Adjacent stone mill hut with 3-state window lamp & doorway rotating grindstone!
+    const hx = tileToWorldX(def.hut.x);
+    const hz = tileToWorldZ(def.hut.z);
+    const hBaseY = heights[idx(def.hut.x, def.hut.z)] * LEVEL_H;
+    const hutGroup = new THREE.Group();
+
+    const hutBody = new THREE.Mesh(new THREE.BoxGeometry(1.58, 1.38, 1.48), millStoneMat);
+    hutBody.position.y = 0.69;
+    hutBody.castShadow = true; hutBody.receiveShadow = true;
+    hutGroup.add(hutBody);
+
+    // Pitched mossy cottage roof
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.92, 4), millRoofMat);
+    roof.rotation.y = Math.PI * 0.25;
+    roof.position.y = 1.82;
+    roof.castShadow = true;
+    hutGroup.add(roof);
+
+    // Stone doorway recess on the south (camera-facing) front wall
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.86, 0.14), wheelTrimMat);
+    doorFrame.position.set(-0.24, 0.43, 0.72);
+    hutGroup.add(doorFrame);
+
+    const doorInterior = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.76, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0x161c1b })
+    );
+    doorInterior.position.set(-0.24, 0.40, 0.76);
+    hutGroup.add(doorInterior);
+
+    // Slowly rotating grindstone visible right inside the doorway at speed 2!
+    const grindPivot = new THREE.Group();
+    grindPivot.position.set(-0.24, 0.38, 0.79);
+    const gStone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.10, 12), grindStoneMat);
+    gStone.rotation.x = Math.PI * 0.5;
+    grindPivot.add(gStone);
+    const gNotch = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.12), wheelTrimMat);
+    grindPivot.add(gNotch);
+    hutGroup.add(grindPivot);
+
+    // 3-state window lamp on front-right wall + slightly taller bright window pane
+    const lampMat = new THREE.MeshStandardMaterial({
+      color: 0x2a3331, emissive: 0xf59e0b, emissiveIntensity: 0.0, roughness: 0.30,
+    });
+    const lampFrame = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.12), wheelTrimMat);
+    lampFrame.position.set(0.40, 0.80, 0.74);
+    const lampPane = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.14), lampMat);
+    lampPane.position.set(0.40, 0.80, 0.76);
+    hutGroup.add(lampFrame, lampPane);
+
+    const lampLight = new THREE.PointLight(0xfbbf24, 0.0, 5.5, 1.8);
+    lampLight.position.set(0.40, 0.82, 1.25);
+    hutGroup.add(lampLight);
+
+    // World-space connecting timber shaft linking hut directly to wheel pier
+    const beamLen = Math.hypot(wx - hx, wz - hz);
+    const beamMidY = (hBaseY + 0.55 + hubY - 0.15) * 0.5;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, Math.max(0.5, beamLen - 0.7)), wheelWoodMat);
+    beam.position.set((wx + hx) * 0.5, beamMidY, (wz + hz) * 0.5);
+    beam.lookAt(wx, hubY - 0.15, wz);
+    beam.castShadow = true;
+    scene.add(beam);
+
+    hutGroup.rotation.y = def.hut.faceYaw;
+    hutGroup.position.set(hx, hBaseY, hz);
+    scene.add(hutGroup);
+    solidColliders.push({ x: hx, z: hz, r: 0.92 });
+
+    return {
+      ...def,
+      wx, wz, hubY, wheelR,
+      rotor, lampMat, lampLight, grindPivot, hutGroup,
+      flow: 0,
+      speed: 0,
+      angle: 0,
+      grindAngle: 0,
+      flowGe1Timer: 0,
+      flowGe2Timer: 0,
+      flowLt2Timer: 0,
+      flowLt1Timer: 0,
+      dropAccum: 0,
+      lampGlow: 0,
+    };
+  });
+
+  // 8e. Three Marked 2x2 Withered Terrace-Field Plots
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4e35, roughness: 0.92, flatShading: true });
+  const witheredStalkMat = new THREE.MeshStandardMaterial({ color: 0xd4a454, roughness: 0.90, flatShading: true });
+  const leafGreenMat = new THREE.MeshStandardMaterial({ color: 0x3da84f, roughness: 0.78, flatShading: true });
+  const flowerPalette = [0xfef08a, 0xfda4af, 0xfde68a, 0xd8b4fe, 0xfff7ed, 0x93c5fd];
+
+  for (const plot of plots) {
+    const g = new THREE.Group();
+    const minX = Math.min(...plot.tiles.map(t => t.x));
+    const maxX = Math.max(...plot.tiles.map(t => t.x));
+    const minZ = Math.min(...plot.tiles.map(t => t.z));
+    const maxZ = Math.max(...plot.tiles.map(t => t.z));
+    const cx = tileToWorldX((minX + maxX) * 0.5);
+    const cz = tileToWorldZ((minZ + maxZ) * 0.5);
+    const baseY = 0; // plot floors all start at h = 0
+
+    // Corner wooden posts marking exact 2x2 boundary
+    const postOffsets = [[-1.02, -1.02], [1.02, -1.02], [-1.02, 1.02], [1.02, 1.02]];
+    for (let k = 0; k < 4; k++) {
+      const [ox, oz] = postOffsets[k];
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 1.65, 6), woodMat);
+      post.position.set(ox, 0.825, oz);
+      post.castShadow = true;
+      g.add(post);
+
+      // Tiny corner lantern stone cap
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.24), pillarMat);
+      cap.position.set(ox, 1.68, oz);
+      g.add(cap);
+    }
+
+    // Subtle floating rune border ring rising cleanly at ledge height
+    const borderGlow = new THREE.Mesh(
+      new THREE.RingGeometry(0.0, 0.16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    borderGlow.rotation.x = -Math.PI * 0.5;
+    borderGlow.position.set(0, 2.05, 0);
+    g.add(borderGlow);
+
+    // Tall corner progress beacon pillar above south-east post
+    const beaconBg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 1.2, 8),
+      new THREE.MeshBasicMaterial({ color: 0x1e2e2b, transparent: true, opacity: 0.55 })
+    );
+    beaconBg.position.set(1.02, 2.38, 1.02);
+    g.add(beaconBg);
+
+    const progressMat = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.5, roughness: 0.2,
+    });
+    const progressMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.2, 8), progressMat);
+    progressMesh.position.set(1.02, 1.78, 1.02);
+    progressMesh.scale.y = 0.01;
+    g.add(progressMesh);
+
+    const beaconGlow = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.21, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfcd34d, emissive: 0xf59e0b, emissiveIntensity: 1.0, roughness: 0.25 })
+    );
+    beaconGlow.position.set(1.02, 3.16, 1.02);
+    g.add(beaconGlow);
+
+    // Withered stalks + bloomed flowers per tile inside the 2x2 plot
+    for (const t of plot.tiles) {
+      const tx = tileToWorldX(t.x) - cx;
+      const tz = tileToWorldZ(t.z) - cz;
+      // 4 withered stalks per tile
+      for (let s = 0; s < 4; s++) {
+        const ox = ((s % 2) - 0.5) * 0.44 + (rngWorld() - 0.5) * 0.12;
+        const oz = (Math.floor(s / 2) - 0.5) * 0.44 + (rngWorld() - 0.5) * 0.12;
+        const stalk = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.52, 4), witheredStalkMat);
+        stalk.position.set(tx + ox, 0.22, tz + oz);
+        stalk.rotation.set((rngWorld() - 0.5) * 0.45, rngWorld() * Math.PI, (rngWorld() - 0.5) * 0.55);
+        g.add(stalk);
+        plot.witheredMeshes.push(stalk);
+      }
+      // 9 lush bloom sprouts/flowers per tile (scale from 0 -> 1 on bloom!)
+      for (let f = 0; f < 9; f++) {
+        const ox = ((f % 3) - 1) * 0.28 + (rngWorld() - 0.5) * 0.10;
+        const oz = (Math.floor(f / 3) - 1) * 0.28 + (rngWorld() - 0.5) * 0.10;
+        const fg = new THREE.Group();
+        const stemH = 0.34 + rngWorld() * 0.36;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, stemH, 5), leafGreenMat);
+        stem.position.y = stemH * 0.5;
+        fg.add(stem);
+
+        const col = flowerPalette[Math.floor(rngWorld() * flowerPalette.length)];
+        const petalMat = new THREE.MeshStandardMaterial({
+          color: col, emissive: col, emissiveIntensity: 0.22, roughness: 0.5, flatShading: true,
+        });
+        const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.115, 0), petalMat);
+        head.scale.set(1.15, 0.65, 1.15);
+        head.position.y = stemH + 0.04;
+        fg.add(head);
+
+        fg.position.set(tx + ox, 0, tz + oz);
+        fg.scale.set(0.001, 0.001, 0.001);
+        fg.visible = false;
+        g.add(fg);
+        plot.bloomMeshes.push({ mesh: fg, delay: f * 0.06, baseScale: 0.85 + rngWorld() * 0.4 });
+      }
+    }
+
+    // Crisp rim outline on the ledge top pointing cleanly to the plot area
+    const framePts = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-0.98, 0.06, -0.98),
+        new THREE.Vector3(0.98, 0.06, -0.98),
+        new THREE.Vector3(0.98, 0.06, 0.98),
+        new THREE.Vector3(-0.98, 0.06, 0.98),
+      ]),
+      new THREE.LineBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.72 })
+    );
+    g.add(framePts);
+
+    g.position.set(cx, baseY, cz);
+    scene.add(g);
+    plot.group = g;
+    plot.progressMesh = progressMesh;
+    plot.beaconGlow = beaconGlow;
+    plot.borderGlow = borderGlow;
+    plot.frameMat = framePts.material;
+    plot.cx = cx;
+    plot.cz = cz;
+  }
+
+  // =========================================================================
+  // 9. WATER RENDERING (STRICT 1:1 VISUAL/DATA AGREEMENT)
+  // =========================================================================
+  const waterMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uShallow: { value: new THREE.Color(0x36c7e2) },
+      uDeep: { value: new THREE.Color(0x0f6e8c) },
+      uSunDir: { value: new THREE.Vector3(0.68, 0.38, -0.62).normalize() },
+      uSunColor: { value: new THREE.Color(0xffe9c2) },
+      uFoam: { value: new THREE.Color(0xe6fbff) },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      void main() {
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        mat3 nMat = mat3(modelMatrix) * mat3(instanceMatrix);
+        vNormal = normalize(nMat * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uShallow, uDeep, uSunDir, uSunColor, uFoam;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      void main() {
+        vec3 n = normalize(vNormal);
+        float isTop = step(0.6, n.y);
+        // Smooth horizontal caustic/ripple waves — zero vertical surface displacement!
+        vec2 p = vWorldPos.xz;
+        float w1 = sin(p.x * 2.8 - uTime * 2.4 + sin(p.y * 2.1 + uTime * 1.4) * 0.9);
+        float w2 = cos(p.y * 3.1 + uTime * 1.8 - cos(p.x * 2.4 - uTime * 1.6) * 0.8);
+        float caustic = smoothstep(0.45, 0.98, (w1 + w2) * 0.5);
+        vec3 col = mix(uDeep, uShallow, 0.55 + 0.35 * isTop);
+        col = mix(col, uFoam, caustic * 0.28 * isTop);
+
+        // Edge waterfall streak tint on side faces (softened for natural snowmelt glassiness)
+        if (isTop < 0.5) {
+          float streak = sin(vWorldPos.x * 5.2 + vWorldPos.z * 5.2) * 0.5 + 0.5;
+          float flow = sin(vWorldPos.y * 4.5 + uTime * 6.5 + streak * 2.5) * 0.5 + 0.5;
+          col = mix(col, uFoam, smoothstep(0.60, 0.96, flow) * 0.24);
+        }
+
+        vec3 vDir = normalize(cameraPosition - vWorldPos);
+        vec3 hDir = normalize(uSunDir + vDir);
+        float spec = pow(max(dot(n, hDir), 0.0), 42.0) * (isTop > 0.5 ? 0.72 : 0.25);
+        float fresnel = pow(1.0 - max(dot(n, vDir), 0.0), 3.0);
+        col += uSunColor * spec;
+        col = mix(col, uFoam, fresnel * 0.22);
+
+        float alpha = isTop > 0.5 ? 0.78 : 0.68;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+
+  // Water cubes: strictly ONE instance per tile with water[i] >= 1!
+  // Exact vertical span: bottom = heights[i] * LEVEL_H, top = (heights[i] + water[i]) * LEVEL_H
+  const waterBoxGeo = new THREE.BoxGeometry(0.994, 1.0, 0.994);
+  const waterInst = new THREE.InstancedMesh(waterBoxGeo, waterMat, N * N);
+  waterInst.count = 0;
+  waterInst.renderOrder = 2;
+  scene.add(waterInst);
+
+  // Waterfall curtain shader (for rim waterfalls and interior step cascades off wet tiles!)
+  const waterfallMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uBase: { value: new THREE.Color(0x3ad1ea) },
+      uFoam: { value: new THREE.Color(0xf0fdff) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uBase, uFoam;
+      varying vec2 vUv;
+      void main() {
+        float s1 = sin(vUv.x * 24.0 + sin(vUv.y * 8.0 + uTime * 7.0) * 1.1) * 0.5 + 0.5;
+        float s2 = cos(vUv.x * 16.0 - uTime * 0.8 + vUv.y * 12.0 + uTime * 9.5) * 0.5 + 0.5;
+        float foam = smoothstep(0.45, 0.92, (s1 * 0.55 + s2 * 0.45));
+        float lip = smoothstep(0.84, 1.0, vUv.y);
+        float bottomFade = smoothstep(0.0, 0.24, vUv.y);
+        vec3 col = mix(uBase, uFoam, foam * 0.65 + lip * 0.55);
+        float alpha = (0.58 + foam * 0.26) * (0.25 + 0.75 * bottomFade);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  const wfPlaneGeo = new THREE.PlaneGeometry(0.96, 1.0);
+  const rimWfInst = new THREE.InstancedMesh(wfPlaneGeo, waterfallMat, 196);
+  rimWfInst.count = 0;
+  rimWfInst.renderOrder = 3;
+  scene.add(rimWfInst);
+
+  const cascadeInst = new THREE.InstancedMesh(wfPlaneGeo, waterfallMat, 600);
+  cascadeInst.count = 0;
+  cascadeInst.renderOrder = 3;
+  scene.add(cascadeInst);
+
+  // Waterfall lip spray puffs (strictly attached to active rim waterfalls!)
+  const sprayGeo = new THREE.IcosahedronGeometry(0.32, 0);
+  const sprayMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.55 });
+  const sprayInst = new THREE.InstancedMesh(sprayGeo, sprayMat, 192);
+  sprayInst.count = 0;
+  scene.add(sprayInst);
+  let activeRimTiles = [];
+
+  function rebuildWaterMeshes() {
+    let wCount = 0;
+    let rCount = 0;
+    let cCount = 0;
+    activeRimTiles = [];
+
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        const i = idx(x, z);
+        const d = water[i];
+        if (d < 1) continue;
+
+        const baseH = heights[i] * LEVEL_H;
+        const depthH = d * LEVEL_H;
+        const surfH = baseH + depthH;
+        const wx = tileToWorldX(x);
+        const wz = tileToWorldZ(z);
+
+        // Exact water volume seated from heights[i]*LEVEL_H to (heights[i]+d)*LEVEL_H
+        dummy.position.set(wx, baseH + depthH * 0.5, wz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, depthH, 1);
+        dummy.updateMatrix();
+        waterInst.setMatrixAt(wCount++, dummy.matrix);
+
+        // Rim waterfalls ONLY when this rim tile holds depth >= 1
+        if (isRim(x, z) && rCount < 196) {
+          const dropLen = surfH + 13.5;
+          const midY = surfH - dropLen * 0.5;
+          if (x === N - 1) {
+            dummy.position.set(wx + 0.52, midY, wz);
+            dummy.rotation.set(0, Math.PI * 0.5, 0);
+            dummy.scale.set(1, dropLen, 1);
+            dummy.updateMatrix();
+            rimWfInst.setMatrixAt(rCount++, dummy.matrix);
+            activeRimTiles.push({ x: wx + 0.65, y: surfH, z: wz });
+          } else if (x === 0) {
+            dummy.position.set(wx - 0.52, midY, wz);
+            dummy.rotation.set(0, -Math.PI * 0.5, 0);
+            dummy.scale.set(1, dropLen, 1);
+            dummy.updateMatrix();
+            rimWfInst.setMatrixAt(rCount++, dummy.matrix);
+            activeRimTiles.push({ x: wx - 0.65, y: surfH, z: wz });
+          } else if (z === N - 1) {
+            dummy.position.set(wx, midY, wz + 0.52);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, dropLen, 1);
+            dummy.updateMatrix();
+            rimWfInst.setMatrixAt(rCount++, dummy.matrix);
+            activeRimTiles.push({ x: wx, y: surfH, z: wz + 0.65 });
+          } else if (z === 0) {
+            dummy.position.set(wx, midY, wz - 0.52);
+            dummy.rotation.set(0, Math.PI, 0);
+            dummy.scale.set(1, dropLen, 1);
+            dummy.updateMatrix();
+            rimWfInst.setMatrixAt(rCount++, dummy.matrix);
+            activeRimTiles.push({ x: wx, y: surfH, z: wz - 0.65 });
+          }
+        }
+
+        // Interior step cascade sheets on wet tile vertical drops
+        for (let k = 0; k < 4; k++) {
+          if (cCount >= 600) break;
+          const nx = x + DIRS[k][0];
+          const nz = z + DIRS[k][1];
+          if (nx < 0 || nx >= N || nz < 0 || nz >= N) continue;
+          const ni = idx(nx, nz);
+          const nSurf = (heights[ni] + water[ni]) * LEVEL_H;
+          if (surfH - nSurf >= LEVEL_H * 0.9 && heights[ni] < heights[i] + d) {
+            const drop = surfH - nSurf;
+            dummy.position.set(
+              wx + DIRS[k][0] * 0.505,
+              nSurf + drop * 0.5,
+              wz + DIRS[k][1] * 0.505
+            );
+            dummy.rotation.set(0, k === 1 ? Math.PI * 0.5 : (k === 3 ? -Math.PI * 0.5 : (k === 0 ? Math.PI : 0)), 0);
+            dummy.scale.set(1, drop, 1);
+            dummy.updateMatrix();
+            cascadeInst.setMatrixAt(cCount++, dummy.matrix);
+          }
+        }
+      }
+    }
+
+    waterInst.count = wCount;
+    waterInst.instanceMatrix.needsUpdate = true;
+    rimWfInst.count = rCount;
+    rimWfInst.instanceMatrix.needsUpdate = true;
+    cascadeInst.count = cCount;
+    cascadeInst.instanceMatrix.needsUpdate = true;
+  }
+
+  // =========================================================================
+  // 10. TERRA GOLEM CHARACTER (segmented humanoid stone construct)
+  // =========================================================================
+  const golemMat = new THREE.MeshStandardMaterial({
+    color: 0xbcc4b6, map: stoneCliffTex, roughness: 0.80, metalness: 0.08, flatShading: true,
+  });
+  const golemDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x626b66, roughness: 0.86, metalness: 0.12, flatShading: true,
+  });
+  const golemMossMat = new THREE.MeshStandardMaterial({
+    color: 0x5ba04e, roughness: 0.86, flatShading: true,
+  });
+  const golemRuneMat = new THREE.MeshStandardMaterial({
+    color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 0.72, roughness: 0.22,
+  });
+
+  const golemRoot = new THREE.Group();
+  const hipPivot = new THREE.Group();
+  hipPivot.position.y = 0.88;
+  golemRoot.add(hipPivot);
+
+  // Pelvis / waist core + glowing rune belt
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.30, 0.48), golemDarkMat);
+  pelvis.castShadow = true;
+  hipPivot.add(pelvis);
+
+  const beltRune = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.09, 0.52), golemRuneMat);
+  beltRune.position.y = 0.02;
+  hipPivot.add(beltRune);
+
+  // Hanging stone tasset armor plates
+  const tassetBack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.30, 0.10), golemMat);
+  tassetBack.position.set(0, -0.14, 0.26);
+  const tassetFront = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.28, 0.10), golemMat);
+  tassetFront.position.set(0, -0.14, -0.26);
+  hipPivot.add(tassetBack, tassetFront);
+
+  // Legs
+  function makeLeg(side) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.26, -0.08, 0);
+
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.42, 0.32), golemMat);
+    thigh.position.y = -0.20; thigh.castShadow = true;
+    const knee = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.34), golemDarkMat);
+    knee.position.y = -0.40;
+    const kneeRune = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.36), golemRuneMat);
+    kneeRune.position.y = -0.40;
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.38), golemMat);
+    shin.position.y = -0.58; shin.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.50), golemDarkMat);
+    foot.position.set(0, -0.74, -0.05); foot.castShadow = true;
+    const shinMoss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), golemMossMat);
+    shinMoss.scale.set(1.0, 0.45, 1.0);
+    shinMoss.position.set(side * 0.12, -0.48, 0.12);
+
+    legPivot.add(thigh, knee, kneeRune, shin, foot, shinMoss);
+    return legPivot;
+  }
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
+  hipPivot.add(leftLeg, rightLeg);
+
+  // Torso
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.y = 0.22;
+  hipPivot.add(torsoPivot);
+
+  const chestLower = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.36, 0.54), golemDarkMat);
+  chestLower.position.y = 0.18; chestLower.castShadow = true;
+  const chestUpper = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.62, 0.66), golemMat);
+  chestUpper.position.y = 0.60; chestUpper.castShadow = true;
+  const chestBevel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.20, 0.56), golemMat);
+  chestBevel.position.y = 0.94; chestBevel.castShadow = true;
+  torsoPivot.add(chestLower, chestUpper, chestBevel);
+
+  // Back & front geometric glowing rune seams (very readable from 3rd-person view!)
+  const backRuneCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), golemRuneMat);
+  backRuneCore.position.set(0, 0.62, 0.33);
+  backRuneCore.scale.set(0.95, 1.15, 0.32);
+  const backRuneV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.04), golemRuneMat);
+  backRuneV.position.set(0, 0.56, 0.33);
+  const backRuneH = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.06, 0.04), golemRuneMat);
+  backRuneH.position.set(0, 0.62, 0.33);
+  const frontRuneCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), golemRuneMat);
+  frontRuneCore.position.set(0, 0.62, -0.33);
+  frontRuneCore.scale.set(0.95, 1.15, 0.32);
+  torsoPivot.add(backRuneCore, backRuneV, backRuneH, frontRuneCore);
+
+  // Moss patches & sprout draping across shoulders and back
+  const shoulderMossL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), golemMossMat);
+  shoulderMossL.scale.set(1.25, 0.48, 1.0);
+  shoulderMossL.position.set(-0.46, 0.96, 0.08);
+  const shoulderMossR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), golemMossMat);
+  shoulderMossR.scale.set(1.15, 0.44, 0.95);
+  shoulderMossR.position.set(0.42, 0.93, 0.14);
+  const backMoss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), golemMossMat);
+  backMoss.scale.set(1.2, 0.42, 0.65);
+  backMoss.position.set(-0.18, 0.84, 0.28);
+  const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.26, 4), leafGreenMat);
+  sprout.position.set(-0.48, 1.18, 0.08);
+  sprout.rotation.z = 0.28;
+  torsoPivot.add(shoulderMossL, shoulderMossR, backMoss, sprout);
+
+  // Head
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.06, -0.02);
+  torsoPivot.add(headPivot);
+
+  const neckRune = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.23, 0.12, 6), golemRuneMat);
+  neckRune.position.y = 0.05;
+  const headBlock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.44), golemMat);
+  headBlock.position.y = 0.30; headBlock.castShadow = true;
+  const headCrest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.38), golemDarkMat);
+  headCrest.position.set(0, 0.54, 0.02);
+  const headMoss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.20, 0), golemMossMat);
+  headMoss.scale.set(1.15, 0.42, 1.05);
+  headMoss.position.set(0.08, 0.58, 0.04);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.05), golemRuneMat);
+  eyeL.position.set(-0.11, 0.31, -0.22);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.05), golemRuneMat);
+  eyeR.position.set(0.11, 0.31, -0.22);
+  headPivot.add(neckRune, headBlock, headCrest, headMoss, eyeL, eyeR);
+
+  // Arms (shoulder pivot + pauldron + upper + elbow rune + gauntlet forearm + palm!)
+  function makeArm(side) {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(side * 0.72, 0.80, 0);
+
+    const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.48), golemMat);
+    pauldron.position.set(side * 0.05, 0.08, 0); pauldron.castShadow = true;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.44, 0.30), golemDarkMat);
+    upper.position.set(side * 0.08, -0.24, 0); upper.castShadow = true;
+
+    const elbowPivot = new THREE.Group();
+    elbowPivot.position.set(side * 0.08, -0.46, 0);
+    const elbowRune = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.32), golemRuneMat);
+    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.54, 0.40), golemMat);
+    forearm.position.set(0, -0.28, -0.02); forearm.castShadow = true;
+    const wristRune = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.075, 0.43), golemRuneMat);
+    wristRune.position.set(0, -0.42, -0.02);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.34), golemDarkMat);
+    palm.position.set(0, -0.62, -0.04); palm.castShadow = true;
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.14), golemMat);
+    thumb.position.set(-side * 0.20, -0.58, -0.10);
+    const armMoss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), golemMossMat);
+    armMoss.scale.set(1.0, 0.45, 0.9);
+    armMoss.position.set(side * 0.14, -0.18, 0.10);
+
+    elbowPivot.add(elbowRune, forearm, wristRune, palm, thumb, armMoss);
+    armPivot.add(pauldron, upper, elbowPivot);
+    return { armPivot, elbowPivot, forearm };
+  }
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+  torsoPivot.add(leftArm.armPivot, rightArm.armPivot);
+
+  scene.add(golemRoot);
+
+  // =========================================================================
+  // 11. TARGET CURSOR FRAME & LOCKED CAST RING
+  // =========================================================================
+  const cursorGroup = new THREE.Group();
+  const cursorMat = new THREE.MeshBasicMaterial({
+    color: 0x67e8f9, transparent: true, opacity: 0.92, depthWrite: false,
+  });
+  // Four crisp corner L-brackets + glowing low corner posts marking exact 1x1 target tile
+  const cursorPostMat = new THREE.MeshBasicMaterial({
+    color: 0xffe57f, transparent: true, opacity: 0.96, depthWrite: false,
+  });
+  const cornerCoords = [
+    [-0.48, -0.48, 1, 1],
+    [0.48, -0.48, -1, 1],
+    [-0.48, 0.48, 1, -1],
+    [0.48, 0.48, -1, -1],
+  ];
+  for (const [cx, cz, sx, sz] of cornerCoords) {
+    const barX = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.12), cursorMat);
+    barX.position.set(cx + sx * 0.12, 0.11, cz);
+    const barZ = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.36), cursorMat);
+    barZ.position.set(cx, 0.11, cz + sz * 0.12);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.36, 0.09), cursorPostMat);
+    post.position.set(cx, 0.22, cz);
+    cursorGroup.add(barX, barZ, post);
+  }
+  const cursorOutline = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-0.49, 0.14, -0.49),
+      new THREE.Vector3(0.49, 0.14, -0.49),
+      new THREE.Vector3(0.49, 0.14, 0.49),
+      new THREE.Vector3(-0.49, 0.14, 0.49),
+    ]),
+    new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
+  );
+  cursorGroup.add(cursorOutline);
+  const cursorPad = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.94),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.22, depthWrite: false })
+  );
+  cursorPad.rotation.x = -Math.PI * 0.5;
+  cursorPad.position.y = 0.085;
+  cursorGroup.add(cursorPad);
+  cursorGroup.renderOrder = 8;
+
+  const cursorCol = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 1.0, 0.96),
+    new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.09, depthWrite: false, wireframe: false })
+  );
+  cursorCol.visible = false;
+  cursorGroup.add(cursorCol);
+  scene.add(cursorGroup);
+
+  // Locked cast-ring sigil during 0.5s wind-up
+  const castRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.50, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  castRing.rotation.x = -Math.PI * 0.5;
+  scene.add(castRing);
+
+  // =========================================================================
+  // 12. POOLED DETERMINISTIC PARTICLES
+  // =========================================================================
+  const MAX_PARTICLES = 180;
+  const partGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  const partMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, flatShading: true });
+  const partInst = new THREE.InstancedMesh(partGeo, partMat, MAX_PARTICLES);
+  partInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(partInst);
+
+  const particles = [];
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    particles.push({ active: false, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, s: 1, g: 9.8, rx: 0, ry: 0 });
+    dummy.position.set(0, -50, 0);
+    dummy.scale.set(0, 0, 0);
+    dummy.updateMatrix();
+    partInst.setMatrixAt(i, dummy.matrix);
+    partInst.setColorAt(i, new THREE.Color(0xffffff));
+  }
+  partInst.instanceColor.needsUpdate = true;
+
+  let partCursor = 0;
+  function spawnParticle(x, y, z, vx, vy, vz, life, s, g, hex) {
+    const p = particles[partCursor];
+    const id = partCursor;
+    partCursor = (partCursor + 1) % MAX_PARTICLES;
+    p.active = true;
+    p.x = x; p.y = y; p.z = z;
+    p.vx = vx; p.vy = vy; p.vz = vz;
+    p.life = 0; p.maxLife = life;
+    p.s = s; p.g = g;
+    p.rx = rngParticles() * Math.PI;
+    p.ry = rngParticles() * Math.PI;
+    tmpColor.setHex(hex);
+    partInst.setColorAt(id, tmpColor);
+    partInst.instanceColor.needsUpdate = true;
+  }
+
+  function burstDirtParticles(wx, wy, wz, isRaise) {
+    for (let k = 0; k < 26; k++) {
+      const ang = (k / 26) * Math.PI * 2 + (rngParticles() - 0.5) * 0.3;
+      const spd = 1.2 + rngParticles() * 2.4;
+      const vy = (isRaise ? 3.2 : 1.9) + rngParticles() * 2.6;
+      const col = k % 3 === 0 ? 0x6b8f56 : (k % 3 === 1 ? 0x8b7050 : 0x6c726d);
+      spawnParticle(
+        wx + (rngParticles() - 0.5) * 0.72,
+        wy + 0.08,
+        wz + (rngParticles() - 0.5) * 0.72,
+        Math.cos(ang) * spd, vy, Math.sin(ang) * spd,
+        0.55 + rngParticles() * 0.45,
+        0.8 + rngParticles() * 0.85,
+        11.0, col
+      );
+    }
+  }
+
+  function burstBloomPetals(cx, cy, cz) {
+    for (let k = 0; k < 28; k++) {
+      const ang = rngParticles() * Math.PI * 2;
+      const rad = rngParticles() * 1.1;
+      const col = flowerPalette[k % flowerPalette.length];
+      spawnParticle(
+        cx + Math.cos(ang) * rad, cy + 0.25 + rngParticles() * 0.5, cz + Math.sin(ang) * rad,
+        (rngParticles() - 0.5) * 1.1, 1.4 + rngParticles() * 1.6, (rngParticles() - 0.5) * 1.1,
+        1.2 + rngParticles() * 0.9, 0.75 + rngParticles() * 0.55, -0.3, col
+      );
+    }
+  }
+
+  function emitForearmPebble(armObj) {
+    const wp = new THREE.Vector3(0, -0.36, -0.02);
+    armObj.forearm.localToWorld(wp);
+    spawnParticle(
+      wp.x + (rngParticles() - 0.5) * 0.14,
+      wp.y,
+      wp.z + (rngParticles() - 0.5) * 0.14,
+      (rngParticles() - 0.5) * 0.7,
+      0.3 + rngParticles() * 0.4,
+      (rngParticles() - 0.5) * 0.7,
+      0.45 + rngParticles() * 0.35,
+      0.45 + rngParticles() * 0.45,
+      9.8,
+      rngParticles() > 0.4 ? 0x6f756f : 0x4f7d47
+    );
+  }
+
+  // Water ripple rings when golem walks through shallow water
+  const MAX_RIPPLES = 10;
+  const ripples = [];
+  for (let i = 0; i < MAX_RIPPLES; i++) {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.25, 24),
+      new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI * 0.5;
+    m.position.y = -50;
+    scene.add(m);
+    ripples.push({ mesh: m, active: false, t: 0 });
+  }
+  let rippleCursor = 0;
+  function spawnWaterRipple(wx, wy, wz) {
+    const r = ripples[rippleCursor];
+    rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+    r.active = true; r.t = 0;
+    r.mesh.position.set(wx, wy + 0.03, wz);
+    r.mesh.scale.set(0.6, 0.6, 1);
+  }
+
+  // Ambient floating dawn motes near shrine & spring
+  const MOTE_COUNT = 54;
+  const motePos = new Float32Array(MOTE_COUNT * 3);
+  const moteMeta = [];
+  for (let i = 0; i < MOTE_COUNT; i++) {
+    const aroundSpring = i < 20;
+    const bx = tileToWorldX(aroundSpring ? SPRING.x : SHRINE.x) + (rngWorld() - 0.5) * 8.5;
+    const bz = tileToWorldZ(aroundSpring ? SPRING.z : SHRINE.z) + (rngWorld() - 0.5) * 8.5;
+    const by = (aroundSpring ? 3.0 : 2.1) + rngWorld() * 3.4;
+    motePos[i * 3] = bx; motePos[i * 3 + 1] = by; motePos[i * 3 + 2] = bz;
+    moteMeta.push({ bx, by, bz, p: rngWorld() * Math.PI * 2, s: 0.4 + rngWorld() * 0.6 });
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({ color: 0xb9f6ec, size: 0.16, transparent: true, opacity: 0.72, depthWrite: false });
+  scene.add(new THREE.Points(moteGeo, moteMat));
+
+  // =========================================================================
+  // 13. GAME STATE & CORE SIMULATION
+  // =========================================================================
+  let gameMode = 'ready'; // 'ready' | 'playing' | 'won' (remains playable even after earning one or both banners!)
+  let simTime = 0;
+  let winTime = 0;
+  let fieldsWon = false;
+  let twinWheelsWon = false;
+  let twinWinTime = 0;
+  let twinHoldTimer = 0;
+  let visualTime = 0;
+  let waterTickAccum = 0;
+  let pebbleAccum = 0;
+  let lastFootPhase = 0;
+
+  const golem = {
+    x: SPAWN.x,
+    z: SPAWN.z,
+    y: 3 * LEVEL_H,
+    facing: SPAWN.facing, // radians: 0=North(-Z), +PI/2=East(+X), PI=South(+Z), -PI/2=West(-X)
+    walkPhase: 0,
+    moving: false,
+    cast: null, // { type: 'raise'|'lower', tx, tz, elapsed }
+  };
+
+  const cursorTile = { x: 22, z: 21 };
+
+  function updateCursorTile() {
+    const dx = Math.sin(golem.facing);
+    const dz = -Math.cos(golem.facing);
+    cursorTile.x = clamp(Math.round(golem.x + dx * 2.5), 0, N - 1);
+    cursorTile.z = clamp(Math.round(golem.z + dz * 2.5), 0, N - 1);
+  }
+
+  // Exact deterministic water simulation tick + per-tile outgoing flow rate
+  function runWaterTick() {
+    flowRates.fill(0);
+
+    // 1. Remove water from island-rim tiles that held water entering this tick
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        if (isRim(x, z)) {
+          const i = idx(x, z);
+          if (water[i] > 0) water[i] = 0;
+        }
+      }
+    }
+
+    // 2. Spring tile gains SPRING_RATE depth units (2/tick: splitting halves to 1 each, series drives both wheels at 2!)
+    water[idx(SPRING.x, SPRING.z)] += SPRING_RATE;
+
+    // 3. Row-major scan from NW corner; max 2 units per tile; priority N > E > S > W
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        const i = idx(x, z);
+        let transferred = 0;
+        while (transferred < 2 && water[i] >= 1) {
+          const mySurf = heights[i] + water[i];
+          let bestIdx = -1;
+          let bestSurf = mySurf;
+          for (let d = 0; d < 4; d++) {
+            const nx = x + DIRS[d][0];
+            const nz = z + DIRS[d][1];
+            if (nx < 0 || nx >= N || nz < 0 || nz >= N) continue;
+            const ni = idx(nx, nz);
+            const nSurf = heights[ni] + water[ni];
+            if (nSurf < bestSurf) {
+              bestSurf = nSurf;
+              bestIdx = ni;
+            }
+          }
+          if (bestIdx === -1) break;
+          water[i] -= 1;
+          water[bestIdx] += 1;
+          transferred += 1;
+        }
+        flowRates[i] = transferred;
+      }
+    }
+
+    // Sync each wheel's current flow reading (wheel never blocks or consumes water!)
+    for (const wh of wheels) {
+      wh.flow = flowRates[idx(wh.x, wh.z)];
+    }
+
+    waterDirty = true;
+    // Soft ambient drop trickle scaled gently by wet tile presence
+    let wetCount = 0;
+    for (let i = 0; i < N * N; i++) if (water[i] >= 1) wetCount++;
+    if (gameMode === 'playing' && (Math.floor(simTime * 2) % 3 === 0)) {
+      AudioFX.playWaterTrickle(wetCount);
+    }
+  }
+
+  function applySculpt(cast) {
+    const i = idx(cast.tx, cast.tz);
+    const oldH = heights[i];
+    const delta = cast.type === 'raise' ? 1 : -1;
+    const newH = clamp(oldH + delta, MIN_H, MAX_H);
+    const changed = newH !== oldH;
+    heights[i] = newH;
+    if (changed) {
+      heightsDirty = true;
+      waterDirty = true;
+      // Visible spring bulge/sink velocity kick
+      tileVelH[i] = delta * 5.2;
+    }
+    const wx = tileToWorldX(cast.tx);
+    const wz = tileToWorldZ(cast.tz);
+    const wy = newH * LEVEL_H;
+    burstDirtParticles(wx, wy, wz, cast.type === 'raise');
+    AudioFX.playSculptRumble(cast.type === 'raise', changed);
+  }
+
+  // Camera state
+  const camCurrentPos = new THREE.Vector3(tileToWorldX(SPAWN.x), 14.5, tileToWorldZ(SPAWN.z) + 14.5);
+  const camCurrentLook = new THREE.Vector3(tileToWorldX(SPAWN.x), 2.5, tileToWorldZ(SPAWN.z) - 2.0);
+
+  function computeCameraTarget(dt) {
+    if (gameMode === 'ready') {
+      // Sweeping scenic dawn vantage showcasing peak, spring, shrine, golem, plots, mushrooms & clouds
+      const sway = Math.sin(visualTime * 0.16) * 3.4;
+      const goalP = new THREE.Vector3(tileToWorldX(22.5) + sway, 15.8, tileToWorldZ(35.0));
+      const goalL = new THREE.Vector3(tileToWorldX(22.5), 2.0, tileToWorldZ(17.5));
+      camCurrentPos.lerp(goalP, 1 - Math.exp(-dt * 2.5));
+      camCurrentLook.lerp(goalL, 1 - Math.exp(-dt * 2.5));
+      camera.position.copy(camCurrentPos);
+      camera.lookAt(camCurrentLook);
+      return;
+    }
+
+    const dx = Math.sin(golem.facing);
+    const dz = -Math.cos(golem.facing);
+    const gwx = tileToWorldX(golem.x);
+    const gwz = tileToWorldZ(golem.z);
+
+    // Behind-and-above elevated follow so the target cursor 2.5 tiles ahead is ALWAYS clear above the golem!
+    let goalX = gwx - dx * 3.2 + (dz < -0.5 ? 1.5 : 0);
+    let goalZ = gwz + 10.6 - dz * 1.3;
+    let goalY = golem.y + 14.8;
+
+    // Terrain & landmark clearance so camera NEVER clips scenery or enters golem
+    const camTileX = clamp(Math.round(goalX + HALF_OFFSET), 0, N - 1);
+    const camTileZ = clamp(Math.round(goalZ + HALF_OFFSET), 0, N - 1);
+    const terrainUnderCam = heights[idx(camTileX, camTileZ)] * LEVEL_H;
+    goalY = Math.max(goalY, terrainUnderCam + 5.2, golem.y + 10.5);
+
+    // Bump slightly higher if near any tall rock pillar or NW peak
+    for (const col of solidColliders) {
+      const dist = Math.hypot(goalX - col.x, goalZ - col.z);
+      if (dist < col.r + 2.4) {
+        goalY = Math.max(goalY, golem.y + 15.8);
+      }
+    }
+
+    const goalLookX = gwx + dx * 1.5;
+    const goalLookZ = gwz + dz * 1.8 - 0.5;
+    const goalLookY = golem.y + 0.6;
+
+    const smooth = 1 - Math.exp(-dt * 5.6);
+    camCurrentPos.x += (goalX - camCurrentPos.x) * smooth;
+    camCurrentPos.y += (goalY - camCurrentPos.y) * smooth;
+    camCurrentPos.z += (goalZ - camCurrentPos.z) * smooth;
+
+    camCurrentLook.x += (goalLookX - camCurrentLook.x) * smooth;
+    camCurrentLook.y += (goalLookY - camCurrentLook.y) * smooth;
+    camCurrentLook.z += (goalLookZ - camCurrentLook.z) * smooth;
+
+    camera.position.copy(camCurrentPos);
+    camera.lookAt(camCurrentLook);
+  }
+
+  // =========================================================================
+  // 14. RESET & UI HOOKS
+  // =========================================================================
+  const elReady = document.getElementById('ready-screen');
+  const elHud = document.getElementById('hud');
+  const elWin = document.getElementById('win-banner');
+  const elWheelsBanner = document.getElementById('wheels-banner');
+  const elWheelsTime = document.getElementById('wheels-time');
+  const elTwinWrap = document.getElementById('twin-bar-wrap');
+  const elTwinFill = document.getElementById('twin-bar-fill');
+  const elPlotsCount = document.getElementById('plots-count');
+  const elTime = document.getElementById('hud-time');
+  const elWinTime = document.getElementById('win-time');
+  const elGolemX = document.getElementById('golem-x');
+  const elGolemZ = document.getElementById('golem-z');
+  const elCursorXZ = document.getElementById('cursor-xz');
+  const elCursorH = document.getElementById('cursor-h');
+  const elCursorW = document.getElementById('cursor-w');
+  const elCursorF = document.getElementById('cursor-f');
+  const elCastWrap = document.getElementById('cast-bar-wrap');
+  const elCastFill = document.getElementById('cast-bar-fill');
+  const elMuteBtn = document.getElementById('mute-btn');
+  const elStartBtn = document.getElementById('start-btn');
+  const elResetBtn = document.getElementById('reset-btn');
+
+  function formatTime(sec) {
+    const mins = Math.floor(sec / 60);
+    const rem = sec - mins * 60;
+    const mm = String(mins).padStart(2, '0');
+    const ss = rem < 10 ? '0' + rem.toFixed(1) : rem.toFixed(1);
+    return `${mm}:${ss}`;
+  }
+
+  function resetWorld(keepReady) {
+    const fresh = buildInitialHeights();
+    heights.set(fresh);
+    water.fill(0);
+    flowRates.fill(0);
+    for (let i = 0; i < N * N; i++) {
+      tileVisualH[i] = heights[i];
+      tileVelH[i] = 0;
+    }
+    simTime = 0;
+    winTime = 0;
+    fieldsWon = false;
+    twinWheelsWon = false;
+    twinWinTime = 0;
+    twinHoldTimer = 0;
+    waterTickAccum = 0;
+    pebbleAccum = 0;
+    lastFootPhase = 0;
+    heightsDirty = true;
+    waterDirty = true;
+
+    for (const wh of wheels) {
+      wh.flow = 0;
+      wh.speed = 0;
+      wh.angle = 0;
+      wh.grindAngle = 0;
+      wh.flowGe1Timer = 0;
+      wh.flowGe2Timer = 0;
+      wh.flowLt2Timer = 0;
+      wh.flowLt1Timer = 0;
+      wh.dropAccum = 0;
+      wh.lampGlow = 0;
+      wh.rotor.rotation.z = 0;
+      wh.grindPivot.rotation.z = 0;
+      wh.lampMat.emissiveIntensity = 0;
+      wh.lampMat.color.setHex(0x2a3331);
+      wh.lampLight.intensity = 0;
+      wh.hutGroup.position.y = heights[idx(wh.hut.x, wh.hut.z)] * LEVEL_H;
+    }
+    elWheelsBanner.classList.remove('visible');
+    elTwinWrap.classList.remove('done');
+    elTwinFill.style.width = '0%';
+
+    golem.x = SPAWN.x;
+    golem.z = SPAWN.z;
+    golem.y = heights[idx(Math.round(SPAWN.x), Math.round(SPAWN.z))] * LEVEL_H;
+    golem.facing = SPAWN.facing;
+    golem.walkPhase = 0;
+    golem.moving = false;
+    golem.cast = null;
+
+    for (const p of plots) {
+      p.bloomed = false;
+      p.wetTimer = 0;
+      p.bloomVisual = 0;
+      p.progressMesh.scale.y = 0.01;
+      for (const s of p.witheredMeshes) {
+        s.visible = true;
+        s.scale.set(1, 1, 1);
+      }
+      for (const fm of p.bloomMeshes) {
+        fm.mesh.visible = false;
+        fm.mesh.scale.set(0.001, 0.001, 0.001);
+      }
+      const pip = document.getElementById(`pip-${p.id}`);
+      if (pip) pip.classList.remove('bloomed');
+      const fill = document.getElementById(`pip-fill-${p.id}`);
+      if (fill) fill.style.width = '0%';
+    }
+
+    for (const pm of plugMarkers) {
+      pm.mesh.visible = true;
+      pm.mesh.position.y = pm.isDam ? 0.12 : (heights[idx(pm.x, pm.z)] * LEVEL_H + 0.04);
+    }
+    for (const part of particles) {
+      part.active = false;
+      part.y = -50;
+    }
+    for (const r of ripples) {
+      r.active = false;
+      r.mesh.position.y = -50;
+    }
+
+    updateCursorTile();
+    rebuildAllTerrainInstances();
+    rebuildWaterMeshes();
+    syncGrassInstances();
+
+    elWin.classList.remove('visible');
+    if (keepReady) {
+      gameMode = 'ready';
+      elReady.classList.remove('hidden');
+      elHud.classList.remove('visible');
+    } else {
+      gameMode = 'playing';
+      elReady.classList.add('hidden');
+      elHud.classList.add('visible');
+    }
+    updateHUD();
+    exportArenaState();
+  }
+
+  function startPlay() {
+    if (gameMode === 'ready') {
+      AudioFX.unlock();
+      gameMode = 'playing';
+      elReady.classList.add('hidden');
+      elHud.classList.add('visible');
+      exportArenaState();
+    }
+  }
+
+  elStartBtn.addEventListener('click', startPlay);
+  elResetBtn.addEventListener('click', () => { AudioFX.unlock(); resetWorld(false); });
+  elMuteBtn.addEventListener('click', () => {
+    AudioFX.unlock();
+    AudioFX.setMuted(!AudioFX.muted);
+    elMuteBtn.textContent = AudioFX.muted ? 'SFX Off' : 'SFX On';
+  });
+
+  // =========================================================================
+  // 15. INPUT HANDLING
+  // =========================================================================
+  const keys = Object.create(null);
+
+  function triggerCast(type) {
+    if (gameMode !== 'playing' && gameMode !== 'won') return;
+    if (golem.cast) return;
+    AudioFX.unlock();
+    updateCursorTile();
+    golem.cast = { type, tx: cursorTile.x, tz: cursorTile.z, elapsed: 0 };
+    AudioFX.playCastWindup(type === 'raise');
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    if (code === 'Enter' && gameMode === 'ready') {
+      startPlay();
+      return;
+    }
+    if (code === 'KeyR' && !e.repeat) {
+      AudioFX.unlock();
+      resetWorld(gameMode === 'ready');
+      return;
+    }
+    if (code === 'KeyQ' && !e.repeat) {
+      triggerCast('raise');
+      return;
+    }
+    if (code === 'KeyE' && !e.repeat) {
+      triggerCast('lower');
+      return;
+    }
+    keys[code] = true;
+    AudioFX.unlock();
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+  });
+
+  // =========================================================================
+  // 16. HUD & READ-ONLY STATE EXPORT
+  // =========================================================================
+  function updateHUD() {
+    let bloomedCount = 0;
+    for (const p of plots) {
+      if (p.bloomed) bloomedCount++;
+      const fill = document.getElementById(`pip-fill-${p.id}`);
+      const pip = document.getElementById(`pip-${p.id}`);
+      if (p.bloomed) {
+        if (pip && !pip.classList.contains('bloomed')) pip.classList.add('bloomed');
+        if (fill) fill.style.width = '100%';
+      } else if (fill) {
+        fill.style.width = `${clamp((p.wetTimer / BLOOM_HOLD_SEC) * 100, 0, 100).toFixed(1)}%`;
+      }
+    }
+    elPlotsCount.textContent = `${bloomedCount}/3`;
+    for (const wh of wheels) {
+      const badge = document.getElementById(`wheel-spd-${wh.id}`);
+      if (badge) {
+        badge.textContent = String(wh.speed);
+        badge.className = 'wheel-badge' + (wh.speed > 0 ? ` spd-${wh.speed}` : '');
+      }
+    }
+    if (twinWheelsWon) {
+      elTwinWrap.classList.add('done');
+      elTwinFill.style.width = '100%';
+    } else {
+      elTwinWrap.classList.remove('done');
+      elTwinFill.style.width = `${clamp((twinHoldTimer / TWIN_HOLD_SEC) * 100, 0, 100).toFixed(1)}%`;
+    }
+    elTime.textContent = formatTime(simTime);
+    elGolemX.textContent = Math.round(golem.x);
+    elGolemZ.textContent = Math.round(golem.z);
+
+    const ci = idx(cursorTile.x, cursorTile.z);
+    elCursorXZ.textContent = `(${cursorTile.x}, ${cursorTile.z})`;
+    elCursorH.textContent = heights[ci];
+    elCursorW.textContent = water[ci];
+    elCursorF.textContent = flowRates[ci];
+
+    if (golem.cast) {
+      elCastWrap.classList.add('active');
+      elCastFill.style.width = `${clamp((golem.cast.elapsed / CAST_WINDUP_SEC) * 100, 0, 100)}%`;
+      elCastFill.style.background = golem.cast.type === 'raise'
+        ? 'linear-gradient(90deg, #22d3ee, #fde68a)'
+        : 'linear-gradient(90deg, #2dd4bf, #fb923c)';
+    } else {
+      elCastWrap.classList.remove('active');
+      elCastFill.style.width = '0%';
+    }
+  }
+
+  function exportArenaState() {
+    if (heightsDirty || !cachedHeights2D) {
+      const rows = [];
+      for (let z = 0; z < N; z++) {
+        const row = [];
+        for (let x = 0; x < N; x++) row.push(heights[idx(x, z)]);
+        rows.push(Object.freeze(row));
+      }
+      cachedHeights2D = Object.freeze(rows);
+      heightsDirty = false;
+    }
+    const wetList = [];
+    const flowList = [];
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        const i = idx(x, z);
+        const d = water[i];
+        if (d >= 1) wetList.push(Object.freeze([x, z, d]));
+        const f = flowRates[i];
+        if (f >= 1) flowList.push(Object.freeze([x, z, f]));
+      }
+    }
+    let bloomedCount = 0;
+    const fieldsSnap = plots.map(p => {
+      if (p.bloomed) bloomedCount++;
+      return Object.freeze({
+        id: p.id,
+        name: p.name,
+        tiles: Object.freeze(p.tiles.map(t => Object.freeze([t.x, t.z]))),
+        bloomed: p.bloomed,
+        wetTimer: Number(p.wetTimer.toFixed(4)),
+        progress: Number((p.wetTimer / BLOOM_HOLD_SEC).toFixed(4)),
+      });
+    });
+    const wheelsSnap = wheels.map(wh => Object.freeze({
+      id: wh.id,
+      name: wh.name,
+      x: wh.x,
+      z: wh.z,
+      flow: wh.flow,
+      speed: wh.speed,
+    }));
+
+    window.__arena_state = Object.freeze({
+      time: Number(simTime.toFixed(4)),
+      mode: gameMode,
+      golem: Object.freeze({
+        x: Number(golem.x.toFixed(4)),
+        z: Number(golem.z.toFixed(4)),
+        facing: Number(golem.facing.toFixed(4)),
+      }),
+      cursor: Object.freeze({
+        x: cursorTile.x,
+        z: cursorTile.z,
+        height: heights[idx(cursorTile.x, cursorTile.z)],
+        water: water[idx(cursorTile.x, cursorTile.z)],
+        flow: flowRates[idx(cursorTile.x, cursorTile.z)],
+      }),
+      fieldsBloomed: bloomedCount,
+      twinWheelsWon,
+      twinHoldTimer: Number(twinHoldTimer.toFixed(4)),
+      heights: cachedHeights2D,
+      water: Object.freeze(wetList),
+      flow: Object.freeze(flowList),
+      wheels: Object.freeze(wheelsSnap),
+      fields: Object.freeze(fieldsSnap),
+    });
+  }
+
+  // =========================================================================
+  // 17. ANIMATION & MAIN LOOP
+  // =========================================================================
+  function shortestAngleDiff(a, b) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function updateGolemAnimation(dt) {
+    const t = visualTime;
+    // Reset default breathing pose
+    let hipY = 0.88 + Math.sin(t * 2.1) * 0.025;
+    let torsoPitch = 0.04 + Math.sin(t * 2.1) * 0.015;
+    let torsoRoll = 0;
+    let leftLegRot = 0, rightLegRot = 0;
+    let leftArmX = 0.06, rightArmX = 0.06;
+    let leftArmZ = 0.14, rightArmZ = -0.14;
+    let leftElbowX = -0.22, rightElbowX = -0.22;
+    let headX = 0.06;
+
+    if (golem.moving) {
+      const s = Math.sin(golem.walkPhase);
+      const absS = Math.abs(s);
+      leftLegRot = s * 0.56;
+      rightLegRot = -s * 0.56;
+      leftArmX = -s * 0.42;
+      rightArmX = s * 0.42;
+      leftElbowX = -0.28 - Math.max(0, -s) * 0.25;
+      rightElbowX = -0.28 - Math.max(0, s) * 0.25;
+      hipY = 0.86 + absS * 0.11;
+      torsoRoll = s * 0.075;
+      torsoPitch = 0.11 + absS * 0.04;
+    }
+
+    // Cast wind-up gesture overrides upper body clearly for 0.5s
+    let runeIntensity = 0.72 + Math.sin(t * 2.5) * 0.12;
+    let runeHex = 0x22d3ee;
+
+    if (golem.cast) {
+      const u = clamp(golem.cast.elapsed / CAST_WINDUP_SEC, 0, 1);
+      if (golem.cast.type === 'raise') {
+        // Powerful scoop-low -> lift-high upward gesture!
+        const lift = u < 0.35 ? -u / 0.35 : (u - 0.35) / 0.65;
+        if (u < 0.35) {
+          const k = u / 0.35;
+          torsoPitch = 0.10 + k * 0.36;
+          leftArmX = -0.45 * k; rightArmX = -0.45 * k;
+          leftElbowX = -0.25; rightElbowX = -0.25;
+          hipY -= k * 0.12;
+        } else {
+          const k = (u - 0.35) / 0.65;
+          const ease = 1 - Math.pow(1 - k, 2.2);
+          torsoPitch = 0.46 - ease * 0.68;
+          leftArmX = -0.45 - ease * 2.05;
+          rightArmX = -0.45 - ease * 2.05;
+          leftArmZ = 0.26; rightArmZ = -0.26;
+          leftElbowX = -0.20 - ease * 0.20;
+          rightElbowX = -0.20 - ease * 0.20;
+          hipY += ease * 0.08;
+        }
+        headX = -0.15 * lift;
+        runeIntensity = 0.9 + Math.sin(u * Math.PI) * 2.3;
+        runeHex = u > 0.55 ? 0xfde68a : 0x67e8f9;
+      } else {
+        // Palm-press: raise arms high -> drive heavy palms straight down!
+        if (u < 0.55) {
+          const k = u / 0.55;
+          const ease = 1 - Math.pow(1 - k, 2);
+          torsoPitch = -0.18 * ease;
+          leftArmX = -2.35 * ease; rightArmX = -2.35 * ease;
+          leftArmZ = 0.34 * ease + 0.14; rightArmZ = -0.34 * ease - 0.14;
+          leftElbowX = -0.55 * ease; rightElbowX = -0.55 * ease;
+          hipY += ease * 0.08;
+        } else {
+          const k = (u - 0.55) / 0.45;
+          const slam = k * k;
+          torsoPitch = -0.18 + slam * 0.62;
+          leftArmX = -2.35 + slam * 1.45;
+          rightArmX = -2.35 + slam * 1.45;
+          leftArmZ = 0.48 - slam * 0.36; rightArmZ = -0.48 + slam * 0.36;
+          leftElbowX = -0.55 + slam * 0.48; rightElbowX = -0.55 + slam * 0.48;
+          hipY -= slam * 0.16;
+        }
+        runeIntensity = 0.9 + Math.sin(u * Math.PI) * 2.4;
+        runeHex = u > 0.55 ? 0xfb923c : 0x2dd4bf;
+      }
+    }
+
+    golemRuneMat.emissive.setHex(runeHex);
+    golemRuneMat.emissiveIntensity = runeIntensity;
+
+    hipPivot.position.y = hipY;
+    torsoPivot.rotation.set(torsoPitch, 0, torsoRoll);
+    headPivot.rotation.x = headX;
+    leftLeg.rotation.x = leftLegRot;
+    rightLeg.rotation.x = rightLegRot;
+    leftArm.armPivot.rotation.set(leftArmX, 0, leftArmZ);
+    rightArm.armPivot.rotation.set(rightArmX, 0, rightArmZ);
+    leftArm.elbowPivot.rotation.x = leftElbowX;
+    rightArm.elbowPivot.rotation.x = rightElbowX;
+
+    golemRoot.position.set(tileToWorldX(golem.x), golem.y, tileToWorldZ(golem.z));
+    golemRoot.rotation.y = -golem.facing;
+  }
+
+  function stepSimulation(dt) {
+    visualTime += dt;
+
+    // Drifting clouds & distant islets animate smoothly on all screens
+    for (let i = 0; i < CLOUD_COUNT; i++) {
+      const c = cloudData[i];
+      c.cx += c.speed * dt;
+      if (c.cx > 95) c.cx = -95;
+      dummy.position.set(c.cx, c.cy + Math.sin(visualTime * 0.35 + c.phase) * 0.25, c.cz);
+      dummy.rotation.set(0, c.rotY, 0);
+      dummy.scale.set(c.sx, c.sy, c.sz);
+      dummy.updateMatrix();
+      cloudMesh.setMatrixAt(i, dummy.matrix);
+    }
+    cloudMesh.instanceMatrix.needsUpdate = true;
+
+    for (const isl of islets) {
+      isl.group.position.y = isl.baseY + Math.sin(visualTime * 0.42 + isl.phase) * 0.55;
+    }
+
+    // Floating dawn motes
+    const mp = moteGeo.attributes.position.array;
+    for (let i = 0; i < MOTE_COUNT; i++) {
+      const m = moteMeta[i];
+      mp[i * 3] = m.bx + Math.sin(visualTime * m.s + m.p) * 0.55;
+      mp[i * 3 + 1] = m.by + Math.sin(visualTime * m.s * 0.8 + m.p) * 0.45;
+      mp[i * 3 + 2] = m.bz + Math.cos(visualTime * m.s * 0.7 + m.p) * 0.55;
+    }
+    moteGeo.attributes.position.needsUpdate = true;
+
+    // Active play updates
+    if (gameMode === 'playing' || gameMode === 'won') {
+      simTime += dt;
+
+      // Deterministic water sim every 0.5s
+      waterTickAccum += dt;
+      while (waterTickAccum >= WATER_TICK_SEC) {
+        waterTickAccum -= WATER_TICK_SEC;
+        runWaterTick();
+      }
+
+      // WASD / Arrow movement (world-cardinal aligned to screen!)
+      let mx = 0, mz = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+        golem.moving = true;
+
+        const targetFacing = Math.atan2(mx, -mz);
+        golem.facing += shortestAngleDiff(golem.facing, targetFacing) * (1 - Math.exp(-dt * 12.0));
+
+        const speedMult = golem.cast ? 0.65 : 1.0;
+        let nx = clamp(golem.x + mx * GOLEM_SPEED * speedMult * dt, 0.35, N - 1.35);
+        let nz = clamp(golem.z + mz * GOLEM_SPEED * speedMult * dt, 0.35, N - 1.35);
+
+        // Soft push-out from solid landmark stone trunks / peak core
+        let nwx = tileToWorldX(nx);
+        let nwz = tileToWorldZ(nz);
+        const golemR = 0.46;
+        for (const col of solidColliders) {
+          const dx = nwx - col.x;
+          const dz = nwz - col.z;
+          const dist = Math.hypot(dx, dz);
+          const minD = col.r + golemR;
+          if (dist < minD && dist > 0.0001) {
+            const push = (minD - dist) / dist;
+            nwx += dx * push;
+            nwz += dz * push;
+          }
+        }
+        golem.x = clamp(nwx + HALF_OFFSET, 0.35, N - 1.35);
+        golem.z = clamp(nwz + HALF_OFFSET, 0.35, N - 1.35);
+
+        // Heavy walking gait & footsteps
+        golem.walkPhase += dt * 7.8 * speedMult;
+        const stepHalf = Math.floor(golem.walkPhase / Math.PI);
+        if (stepHalf !== lastFootPhase) {
+          lastFootPhase = stepHalf;
+          const gti = idx(clamp(Math.round(golem.x), 0, N - 1), clamp(Math.round(golem.z), 0, N - 1));
+          const inWater = water[gti] >= 1;
+          AudioFX.playStep(inWater);
+          if (inWater) {
+            spawnWaterRipple(tileToWorldX(golem.x), (heights[gti] + water[gti]) * LEVEL_H, tileToWorldZ(golem.z));
+          }
+        }
+
+        // Secondary motion: pebbles crumble off forearms while walking!
+        pebbleAccum += dt;
+        if (pebbleAccum >= 0.16) {
+          pebbleAccum = 0;
+          emitForearmPebble(Math.floor(golem.walkPhase / 1.1) % 2 === 0 ? leftArm : rightArm);
+        }
+      } else {
+        golem.moving = false;
+      }
+
+      // Smoothly stride over stepped terrain levels
+      const underX = clamp(Math.round(golem.x), 0, N - 1);
+      const underZ = clamp(Math.round(golem.z), 0, N - 1);
+      const targetGroundY = tileVisualH[idx(underX, underZ)] * LEVEL_H;
+      golem.y += (targetGroundY - golem.y) * (1 - Math.exp(-dt * 14.0));
+
+      // Update cast wind-up
+      if (golem.cast) {
+        golem.cast.elapsed += dt;
+        const cwx = tileToWorldX(golem.cast.tx);
+        const cwz = tileToWorldZ(golem.cast.tz);
+        const cy = tileVisualH[idx(golem.cast.tx, golem.cast.tz)] * LEVEL_H + 0.14;
+        const u = clamp(golem.cast.elapsed / CAST_WINDUP_SEC, 0, 1);
+        castRing.position.set(cwx, cy + (golem.cast.type === 'raise' ? u * 0.45 : (1 - u) * 0.45), cwz);
+        const rs = golem.cast.type === 'raise' ? 0.65 + u * 0.9 : 1.45 - u * 0.85;
+        castRing.scale.set(rs, rs, 1);
+        castRing.material.color.setHex(golem.cast.type === 'raise' ? 0xfde68a : 0xfb923c);
+        castRing.material.opacity = 0.85 * Math.sin(u * Math.PI);
+
+        if (golem.cast.elapsed >= CAST_WINDUP_SEC) {
+          const finished = golem.cast;
+          golem.cast = null;
+          castRing.material.opacity = 0;
+          applySculpt(finished);
+        }
+      } else {
+        castRing.material.opacity = 0;
+      }
+
+      // Check 2x2 terrace-field plot bloom timers (all 4 tiles >= 1 continuously for 10s!)
+      let bloomedNow = 0;
+      for (const p of plots) {
+        if (p.bloomed) {
+          bloomedNow++;
+          p.bloomVisual = Math.min(1, p.bloomVisual + dt * 1.4);
+        } else {
+          let allWet = true;
+          for (const t of p.tiles) {
+            if (water[idx(t.x, t.z)] < 1) {
+              allWet = false;
+              break;
+            }
+          }
+          if (allWet) {
+            p.wetTimer = Math.min(BLOOM_HOLD_SEC, p.wetTimer + dt);
+            if (p.wetTimer >= BLOOM_HOLD_SEC) {
+              p.bloomed = true;
+              bloomedNow++;
+              p.bloomVisual = 0.05;
+              burstBloomPetals(p.cx, heights[idx(p.tiles[0].x, p.tiles[0].z)] * LEVEL_H + 0.5, p.cz);
+              const allDone = plots.every(pl => pl.bloomed);
+              AudioFX.playBloomChord(allDone);
+              if (allDone && !fieldsWon) {
+                fieldsWon = true;
+                winTime = simTime;
+                elWinTime.textContent = `Elapsed Time: ${formatTime(winTime)}`;
+                elWin.classList.add('visible');
+                for (const pl of plots) {
+                  burstBloomPetals(pl.cx, 1.0, pl.cz);
+                }
+              }
+            }
+          } else {
+            p.wetTimer = 0;
+          }
+        }
+      }
+      void bloomedNow;
+
+      // Update waterwheels (exact 3s sustain / 3s fallback state machine!) & mill lamps + grindstones
+      for (const wh of wheels) {
+        wh.flow = flowRates[idx(wh.x, wh.z)];
+        wh.flowGe1Timer = wh.flow >= 1 ? wh.flowGe1Timer + dt : 0;
+        wh.flowGe2Timer = wh.flow >= 2 ? wh.flowGe2Timer + dt : 0;
+        wh.flowLt2Timer = wh.flow < 2 ? wh.flowLt2Timer + dt : 0;
+        wh.flowLt1Timer = wh.flow < 1 ? wh.flowLt1Timer + dt : 0;
+
+        if (wh.speed === 0) {
+          if (wh.flowGe2Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 2;
+          else if (wh.flowGe1Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 1;
+        } else if (wh.speed === 1) {
+          if (wh.flowGe2Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 2;
+          else if (wh.flowLt1Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 0;
+        } else if (wh.speed === 2) {
+          if (wh.flowLt1Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 0;
+          else if (wh.flowLt2Timer >= WHEEL_SUSTAIN_SEC) wh.speed = 1;
+        }
+
+        // Distinct angular turn rates: stopped=0, slow=1.15 rad/s, fast=4.60 rad/s (4x!)
+        const omega = wh.speed === 2 ? 4.6 : (wh.speed === 1 ? 1.15 : 0);
+        wh.angle += omega * dt;
+        wh.rotor.rotation.z = -wh.angle;
+
+        // Visible droplets shed by turning paddles
+        if (wh.speed >= 1) {
+          wh.dropAccum += dt * (wh.speed === 2 ? 18 : 6);
+          while (wh.dropAccum >= 1) {
+            wh.dropAccum -= 1;
+            const dAng = rngParticles() * Math.PI * 2;
+            const dr = wh.wheelR + 0.1;
+            spawnParticle(
+              wh.wx + Math.cos(dAng) * dr,
+              wh.hubY + Math.sin(dAng) * dr,
+              wh.wz + (rngParticles() - 0.5) * 0.72,
+              0.7 + rngParticles() * (wh.speed === 2 ? 2.2 : 1.0),
+              0.6 + rngParticles() * (wh.speed === 2 ? 1.9 : 0.9),
+              (rngParticles() - 0.5) * 0.65,
+              0.38 + rngParticles() * 0.25,
+              wh.speed === 2 ? 0.85 : 0.6,
+              10.5,
+              0x9ae8fb
+            );
+          }
+        }
+
+        // Mill hut window lamp (smooth fast change <0.35s, well under 1s!) & rotating grindstone at speed 2
+        const targetGlow = wh.speed === 2 ? 2.4 : (wh.speed === 1 ? 0.75 : 0.0);
+        wh.lampGlow += (targetGlow - wh.lampGlow) * (1 - Math.exp(-dt * 12.0));
+        wh.lampMat.emissiveIntensity = wh.lampGlow;
+        if (wh.speed === 2) {
+          wh.lampMat.color.setHex(0xfef08a);
+          wh.lampMat.emissive.setHex(0xfde047);
+          wh.lampLight.intensity = 1.9;
+          wh.grindAngle += dt * 1.65;
+          wh.grindPivot.rotation.z = wh.grindAngle;
+        } else if (wh.speed === 1) {
+          wh.lampMat.color.setHex(0xf59e0b);
+          wh.lampMat.emissive.setHex(0xd97706);
+          wh.lampLight.intensity = 0.6;
+        } else {
+          wh.lampMat.color.setHex(0x2a3331);
+          wh.lampLight.intensity = 0.0;
+        }
+        wh.hutGroup.position.y = tileVisualH[idx(wh.hut.x, wh.hut.z)] * LEVEL_H;
+      }
+
+      // Check Twin Wheels goal (both wheels at speed 2 simultaneously for 10 continuous seconds!)
+      if (!twinWheelsWon) {
+        if (wheels[0].speed === 2 && wheels[1].speed === 2) {
+          twinHoldTimer = Math.min(TWIN_HOLD_SEC, twinHoldTimer + dt);
+          if (twinHoldTimer >= TWIN_HOLD_SEC) {
+            twinWheelsWon = true;
+            twinWinTime = simTime;
+            elWheelsTime.textContent = `Elapsed Time: ${formatTime(twinWinTime)}`;
+            elWheelsBanner.classList.add('visible');
+            AudioFX.playBloomChord(true);
+            for (const wh of wheels) {
+              burstBloomPetals(wh.wx, wh.hubY + 0.8, wh.wz);
+            }
+          }
+        } else {
+          twinHoldTimer = 0;
+        }
+      }
+    }
+
+    // Update plot visuals (progress beacons, flowers popping up, withered stalks fading)
+    for (const p of plots) {
+      const baseH = heights[idx(p.tiles[0].x, p.tiles[0].z)] * LEVEL_H;
+      p.group.position.y = baseH;
+      const frac = p.bloomed ? 1.0 : (p.wetTimer / BLOOM_HOLD_SEC);
+      p.progressMesh.scale.y = Math.max(0.01, frac);
+      p.progressMesh.position.y = 1.78 + frac * 0.60;
+      p.beaconGlow.rotation.y += dt * (p.bloomed ? 2.4 : 1.1);
+      p.beaconGlow.position.y = 3.16 + Math.sin(visualTime * 2.6 + p.id) * 0.1;
+
+      if (p.bloomed) {
+        p.beaconGlow.material.color.setHex(0x86efac);
+        p.beaconGlow.material.emissive.setHex(0x22c55e);
+        p.progressMesh.material.color.setHex(0x86efac);
+        p.progressMesh.material.emissive.setHex(0x4ade80);
+        p.frameMat.color.setHex(0x86efac);
+        for (const s of p.witheredMeshes) {
+          const sc = Math.max(0.001, 1 - p.bloomVisual * 1.4);
+          s.scale.set(sc, sc, sc);
+          s.visible = sc > 0.02;
+        }
+        for (const fm of p.bloomMeshes) {
+          const localT = clamp((p.bloomVisual - fm.delay) * 2.2, 0, 1);
+          if (localT > 0.005) {
+            fm.mesh.visible = true;
+            // Springy pop-in overshoot
+            const pop = localT < 1 ? 1 + Math.sin(localT * Math.PI) * 0.28 : 1;
+            const sc = localT * fm.baseScale * pop;
+            fm.mesh.scale.set(sc, sc, sc);
+          }
+        }
+      } else {
+        const activeWet = p.wetTimer > 0;
+        p.beaconGlow.material.color.setHex(activeWet ? 0x67e8f9 : 0xfcd34d);
+        p.beaconGlow.material.emissive.setHex(activeWet ? 0x06b6d4 : 0xd97706);
+        p.frameMat.color.setHex(activeWet ? 0x67e8f9 : 0xfcd34d);
+      }
+      // Subtle floating indicator dot
+      p.borderGlow.visible = false;
+    }
+
+    // Update earthen seal plug markers & dam slot hints
+    for (const pm of plugMarkers) {
+      const ch = heights[idx(pm.x, pm.z)];
+      if (pm.isDam) {
+        if (ch >= 2) {
+          pm.mesh.visible = false;
+        } else {
+          pm.mesh.visible = true;
+          pm.mesh.position.y = (ch + water[idx(pm.x, pm.z)]) * LEVEL_H + 0.08;
+          pm.mesh.material.opacity = 0.36 + Math.sin(visualTime * 2.4) * 0.16;
+        }
+      } else if (ch < pm.initH) {
+        pm.mesh.visible = false;
+      } else {
+        pm.mesh.visible = true;
+        pm.mesh.position.y = ch * LEVEL_H + 0.04;
+        pm.mesh.material.opacity = 0.62 + Math.sin(visualTime * 3.0 + pm.plotId) * 0.25;
+      }
+    }
+
+    // Spring-bounce terrain height visuals on sculpted tiles + refresh colors when wet/bloomed
+    let terrainChanged = false;
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        const i = idx(x, z);
+        const targetH = heights[i];
+        const diff = targetH - tileVisualH[i];
+        if (Math.abs(diff) > 0.002 || Math.abs(tileVelH[i]) > 0.002) {
+          tileVelH[i] += diff * 180.0 * dt;
+          tileVelH[i] *= Math.exp(-12.5 * dt);
+          tileVisualH[i] += tileVelH[i] * dt;
+          if (Math.abs(targetH - tileVisualH[i]) < 0.004 && Math.abs(tileVelH[i]) < 0.01) {
+            tileVisualH[i] = targetH;
+            tileVelH[i] = 0;
+          }
+          updateTileInstance(i, x, z);
+          terrainChanged = true;
+        }
+      }
+    }
+    let bloomTransitioning = false;
+    for (const p of plots) {
+      if (p.bloomed && p.bloomVisual < 1) bloomTransitioning = true;
+    }
+    if (waterDirty || bloomTransitioning) {
+      rebuildAllTerrainInstances();
+      syncGrassInstances();
+    } else if (terrainChanged) {
+      bodyInst.instanceMatrix.needsUpdate = true;
+      bodyInst.instanceColor.needsUpdate = true;
+      capInst.instanceMatrix.needsUpdate = true;
+      capInst.instanceColor.needsUpdate = true;
+      syncGrassInstances();
+    }
+    if (waterDirty) {
+      rebuildWaterMeshes();
+      waterDirty = false;
+    }
+
+    // Animate shaders & active waterfall spray puffs
+    waterMat.uniforms.uTime.value = visualTime;
+    waterfallMat.uniforms.uTime.value = visualTime;
+    shrineGlowRing.rotation.z += dt * 0.35;
+    springLight.intensity = 1.05 + Math.sin(visualTime * 2.4) * 0.22;
+
+    let sCount = 0;
+    for (let r = 0; r < activeRimTiles.length && sCount < 192; r++) {
+      const rt = activeRimTiles[r];
+      for (let p = 0; p < 5 && sCount < 192; p++) {
+        const cyc = (visualTime * 1.4 + p * 0.2 + r * 0.13) % 1;
+        dummy.position.set(
+          rt.x + Math.sin(visualTime * 3 + p * 2.1) * 0.22,
+          rt.y - 0.15 + cyc * 0.55 - cyc * cyc * 0.9,
+          rt.z + (p - 2) * 0.18
+        );
+        const sc = 0.65 + (1 - cyc) * 0.85;
+        dummy.scale.set(sc, sc, sc);
+        dummy.rotation.set(cyc * 2, p, 0);
+        dummy.updateMatrix();
+        sprayInst.setMatrixAt(sCount++, dummy.matrix);
+      }
+    }
+    sprayInst.count = sCount;
+    sprayInst.instanceMatrix.needsUpdate = true;
+
+    // Update target cursor frame
+    updateCursorTile();
+    const ci = idx(cursorTile.x, cursorTile.z);
+    const cTopY = tileVisualH[ci] * LEVEL_H;
+    cursorGroup.position.set(tileToWorldX(cursorTile.x), cTopY, tileToWorldZ(cursorTile.z));
+    const pulse = 0.80 + Math.sin(visualTime * 4.5) * 0.20;
+    cursorMat.opacity = pulse;
+    if (golem.cast) {
+      const cc = golem.cast.type === 'raise' ? 0xfde047 : 0xfb923c;
+      cursorMat.color.setHex(cc);
+      cursorPostMat.color.setHex(cc);
+    } else {
+      cursorMat.color.setHex(0x67e8f9);
+      cursorPostMat.color.setHex(0xfef08a);
+    }
+    const cd = water[ci];
+    if (cd >= 1) {
+      cursorCol.visible = true;
+      cursorCol.scale.set(1, cd * LEVEL_H, 1);
+      cursorCol.position.y = cd * LEVEL_H * 0.5;
+    } else {
+      cursorCol.visible = false;
+    }
+
+    // Update dirt / pebble / petal particles
+    let anyPart = false;
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = particles[i];
+      if (!p.active) continue;
+      anyPart = true;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        dummy.position.set(0, -50, 0);
+        dummy.scale.set(0, 0, 0);
+        dummy.updateMatrix();
+        partInst.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
+      p.vy -= p.g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.rx += dt * 4.5;
+      p.ry += dt * 3.8;
+      const sc = p.s * (1 - p.life / p.maxLife);
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(p.rx, p.ry, 0);
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      partInst.setMatrixAt(i, dummy.matrix);
+    }
+    if (anyPart) partInst.instanceMatrix.needsUpdate = true;
+
+    // Update water ripple rings
+    for (const r of ripples) {
+      if (!r.active) continue;
+      r.t += dt;
+      if (r.t >= 0.85) {
+        r.active = false;
+        r.mesh.material.opacity = 0;
+        r.mesh.position.y = -50;
+      } else {
+        const u = r.t / 0.85;
+        const sc = 0.55 + u * 2.1;
+        r.mesh.scale.set(sc, sc, 1);
+        r.mesh.material.opacity = (1 - u) * 0.65;
+      }
+    }
+
+    updateGolemAnimation(dt);
+    computeCameraTarget(dt);
+    updateHUD();
+    exportArenaState();
+  }
+
+  // Handle window resize cleanly
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Initialize cleanly at exact deterministic state t = 0
+  resetWorld(true);
+  // Set initial ready camera immediately so first frame is framed perfectly
+  camera.position.set(tileToWorldX(22.5), 15.8, tileToWorldZ(35.0));
+  camCurrentPos.copy(camera.position);
+  camCurrentLook.set(tileToWorldX(22.5), 2.0, tileToWorldZ(17.5));
+  camera.lookAt(camCurrentLook);
+  renderer.render(scene, camera);
+
+  let prevMs = null;
+  function animate(nowMs) {
+    requestAnimationFrame(animate);
+    if (prevMs === null) prevMs = nowMs;
+    const rawDt = (nowMs - prevMs) * 0.001;
+    prevMs = nowMs;
+    const dt = clamp(rawDt, 0.001, 0.05);
+    stepSimulation(dt);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

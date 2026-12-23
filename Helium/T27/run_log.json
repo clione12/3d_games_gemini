@@ -1,0 +1,277 @@
+{
+  "problem_id": "T27",
+  "dir_name": "T27_821_27_terra_golem_3d",
+  "source_dir": "origin/T27_821_27_terra_golem_3d",
+  "run_dir": "runs/T27_821_27_terra_golem_3d",
+  "created_at": "2026-12-23T07:26:42+08:00",
+  "updated_at": "2026-12-23T09:45:46+08:00",
+  "total_rounds": 7,
+  "rounds": [
+    {
+      "round": 1,
+      "label": "c1",
+      "prompt_file": "c1_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c1_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp1",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp1/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp1/cp1_preview.png",
+      "file_size_bytes": 122153,
+      "duration_seconds": 1.07,
+      "verified_at": "2026-12-23T07:43:30+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 2,
+      "label": "c2",
+      "prompt_file": "c2_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c2_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp2",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp2/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp2/cp2_preview.png",
+      "file_size_bytes": 140945,
+      "duration_seconds": 1.0,
+      "verified_at": "2026-12-23T07:59:52+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 3,
+      "label": "c3",
+      "prompt_file": "c3_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c3_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp3",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp3/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp3/cp3_preview.png",
+      "file_size_bytes": 174318,
+      "duration_seconds": 1.04,
+      "verified_at": "2026-12-23T08:09:12+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 4,
+      "label": "c4",
+      "prompt_file": "c4_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c4_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp4",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp4/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp4/cp4_preview.png",
+      "file_size_bytes": 191175,
+      "duration_seconds": 1.37,
+      "verified_at": "2026-12-23T08:20:19+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 5,
+      "label": "c5",
+      "prompt_file": "c5_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c5_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp5",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp5/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp5/cp5_preview.png",
+      "file_size_bytes": 212951,
+      "duration_seconds": 1.32,
+      "verified_at": "2026-12-23T08:59:36+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 6,
+      "label": "c6",
+      "prompt_file": "c6_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c6_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp6",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp6/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp6/cp6_preview.png",
+      "file_size_bytes": 250054,
+      "duration_seconds": 2.01,
+      "verified_at": "2026-12-23T09:14:39+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    },
+    {
+      "round": 7,
+      "label": "c7",
+      "prompt_file": "c7_model_input.md",
+      "prompt_path": "origin/T27_821_27_terra_golem_3d/prompts/c7_model_input.md",
+      "status": "passed",
+      "checkpoint_dir": "runs/T27_821_27_terra_golem_3d/checkpoints/cp7",
+      "checkpoint_html": "runs/T27_821_27_terra_golem_3d/checkpoints/cp7/index.html",
+      "preview_png": "runs/T27_821_27_terra_golem_3d/checkpoints/cp7/cp7_preview.png",
+      "file_size_bytes": 286183,
+      "duration_seconds": 1.18,
+      "verified_at": "2026-12-23T09:45:46+08:00",
+      "errors": [],
+      "warnings": [],
+      "checks": {
+        "static": {
+          "index_exists": true,
+          "has_closing_html": true,
+          "has_script_code": true,
+          "has_three_ref": true,
+          "math_random_count": 0,
+          "math_random_allowed": false
+        },
+        "runtime": {
+          "playwright_available": true,
+          "page_loaded": true,
+          "console_errors": [],
+          "page_errors": [],
+          "canvas_count": 1,
+          "canvas_width": 1280,
+          "canvas_height": 720,
+          "canvas_rendered": true,
+          "arena_state_exists": true,
+          "arena_state_serializable": true,
+          "screenshot_saved": true
+        }
+      }
+    }
+  ]
+}
